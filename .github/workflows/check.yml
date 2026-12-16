@@ -1,0 +1,21 @@
+# Runs on every push to develop (the work branch) and on every pull request.
+# A green check means the code passed. A red X means something is broken:
+# open the run in the Actions tab to see which step failed.
+#
+# The real checks live in scripts/check.sh, so this file stays the same
+# when the dashboard's code stack is chosen. Only the script changes.
+name: Check
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check
+        run: scripts/check.sh

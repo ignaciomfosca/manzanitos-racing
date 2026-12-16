@@ -1,0 +1,106 @@
+# The Release button. Run it from the Actions tab ("Run workflow").
+# It takes the tested code on develop and publishes it for your friends:
+#   check -> pick version -> build zip -> move main to develop -> tag vX.Y.Z -> GitHub Release
+#
+# "Dry run" is ticked by default: it builds the zip and shows the version and
+# notes, but publishes nothing. Untick it to really release.
+# Needs no secrets: it uses GitHub's built-in token.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "patch = fixes, minor = new features, major = big milestone"
+        type: choice
+        options: [patch, minor, major]
+        default: minor
+      dry_run:
+        description: "Dry run: build and preview, publish nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0 # full history, so we can read old tags
+
+      - name: Check
+        run: scripts/check.sh
+
+      # Reads the last tag (like v0.1.0) and adds 1 to the part you chose.
+      # The very first release is v0.1.0.
+      - name: Pick the version number
+        id: v
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          LAST=$(git tag --list 'v*' --sort=-v:refname | head -n1)
+          if [ -z "$LAST" ]; then
+            NEXT="v0.1.0"
+            RANGE="HEAD"
+          else
+            IFS=. read -r MA MI PA <<< "${LAST#v}"
+            case "$BUMP" in
+              major) MA=$((MA+1)); MI=0; PA=0 ;;
+              minor) MI=$((MI+1)); PA=0 ;;
+              patch) PA=$((PA+1)) ;;
+            esac
+            NEXT="v$MA.$MI.$PA"
+            RANGE="$LAST..HEAD"
+          fi
+          echo "Releasing $NEXT (last: ${LAST:-none})"
+          echo "next=$NEXT" >> "$GITHUB_OUTPUT"
+          git log "$RANGE" --no-merges --pretty='- %s' > notes.md
+          [ -s notes.md ] || echo "- No changes listed." > notes.md
+          cat notes.md
+
+      - name: Build
+        run: scripts/build.sh "${{ steps.v.outputs.next }}"
+
+      - name: Summary
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "### Dry run: ${{ steps.v.outputs.next }} (nothing was published)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Released ${{ steps.v.outputs.next }}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      # In a dry run, the zip is kept with the run for 7 days so you can download and try it.
+      - name: Keep the zip with this run
+        if: inputs.dry_run
+        uses: actions/upload-artifact@v7
+        with:
+          name: manzanitos-racing-${{ steps.v.outputs.next }}
+          path: build/*.zip
+          retention-days: 7
+
+      # main becomes an exact copy of develop. This fails safely if main
+      # has commits that develop does not have.
+      - name: Move main and add the tag
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git push origin HEAD:main
+          git tag "${{ steps.v.outputs.next }}"
+          git push origin "${{ steps.v.outputs.next }}"
+
+      - name: Create the GitHub Release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.next }}" build/*.zip \
+            --title "Manzanitos Racing ${{ steps.v.outputs.next }}" \
+            --notes-file notes.md
