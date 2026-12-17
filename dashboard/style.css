@@ -1,0 +1,235 @@
+/* Manzanitos Racing dashboard. Dark, calm, and only bright where it matters. */
+:root {
+  --bg: #0a0b0d;
+  --panel: #121418;
+  --line: #20242b;
+  --text: #f2f3f5;
+  --muted: #7d8590;
+  --dim: #3a4049;
+  --brand: #e8423b;      /* apple red */
+  --throttle: #2fd58a;
+  --brake: #ff4f5a;
+  --amber: #ffb020;
+  --cold: #4da3ff;
+  --best: #b57cff;       /* purple = personal best, a racing convention */
+  --gap: clamp(6px, 0.8vw, 12px);
+  --radius: 14px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  padding: var(--gap);
+  gap: var(--gap);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.label {
+  font-size: clamp(10px, 0.75vw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hint { font-size: clamp(10px, 0.75vw, 12px); color: var(--dim); }
+
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+
+/* Header */
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 2px 6px;
+  font-size: clamp(12px, 0.95vw, 15px);
+}
+
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  font-size: clamp(10px, 0.8vw, 13px);
+}
+
+.brand-mark {
+  width: 12px; height: 12px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: var(--brand);
+  box-shadow: 0 0 12px rgba(232, 66, 59, 0.6);
+}
+
+.car { color: var(--muted); white-space: nowrap; }
+.car strong { color: var(--text); font-weight: 600; }
+
+.status { justify-self: end; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: clamp(11px, 0.85vw, 13px); }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+.status.live .dot { background: var(--throttle); box-shadow: 0 0 10px var(--throttle); }
+.status.replay .dot { background: var(--best); box-shadow: 0 0 10px var(--best); }
+.status.lost .dot { background: var(--brake); }
+
+/* Shift lights */
+.shift { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; height: clamp(10px, 1.6vh, 18px); }
+.shift i { border-radius: 4px; background: #181b20; transition: background 60ms linear; }
+.shift i.on.g { background: var(--throttle); }
+.shift i.on.a { background: var(--amber); }
+.shift i.on.r { background: var(--brake); }
+.shift.flash i { background: #6fb8ff; animation: flash 160ms steps(2) infinite; }
+@keyframes flash { 50% { background: #181b20; } }
+
+/* Grid */
+.grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: 1.15fr 0.7fr 0.55fr 0.55fr 1fr;
+  grid-template-rows: 1fr 0.5fr;
+  grid-template-areas:
+    "timing drive drive drive map"
+    "pedals pedals tyres info gforce";
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(10px, 1.2vw, 18px);
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1vh, 12px);
+}
+
+.timing { grid-area: timing; }
+.drive  { grid-area: drive; align-items: center; justify-content: center; }
+.map    { grid-area: map; }
+.pedals { grid-area: pedals; }
+.tyres  { grid-area: tyres; }
+.info   { grid-area: info; justify-content: space-around; }
+.gforce { grid-area: gforce; }
+
+canvas { display: block; width: 100%; flex: 1; min-height: 0; }
+
+/* Timing */
+.lap-no { font-size: clamp(14px, 1.3vw, 20px); font-weight: 600; }
+.lap-time { font-size: clamp(32px, 4vw, 64px); font-weight: 600; line-height: 1; }
+
+.delta-value { font-size: clamp(26px, 3vw, 48px); font-weight: 700; line-height: 1; color: var(--muted); }
+.delta-value.faster { color: var(--throttle); }
+.delta-value.slower { color: var(--brake); }
+.delta-bar { position: relative; height: 6px; border-radius: 3px; background: #1b1f25; margin-top: 8px; overflow: hidden; }
+.delta-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--dim); }
+.delta-fill { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; }
+.delta-caption { font-size: 11px; color: var(--dim); margin-top: 4px; }
+
+.times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.times > div { display: flex; flex-direction: column; gap: 2px; }
+.times .num { font-size: clamp(14px, 1.35vw, 22px); font-weight: 600; }
+.times .best .num { color: var(--best); }
+.sub { font-size: 11px; color: var(--muted); }
+.sub.faster { color: var(--throttle); }
+.sub.slower { color: var(--brake); }
+
+.laps { list-style: none; overflow: hidden; flex: 1; min-height: 0; font-size: clamp(11px, 0.9vw, 14px); }
+.laps li { display: grid; grid-template-columns: 3em 1fr auto; padding: 4px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+.laps li .t { color: var(--text); }
+.laps li.best .t, .laps li.best .n { color: var(--best); }
+.laps li .d { text-align: right; }
+
+/* Drive */
+.gear-wrap { position: relative; }
+.gear { font-size: clamp(120px, 24vh, 300px); font-weight: 800; line-height: 0.85; letter-spacing: -0.04em; }
+.suggest {
+  position: absolute; right: -2.6em; top: 0.4em;
+  font-size: clamp(12px, 1vw, 16px); font-weight: 700; color: var(--amber);
+  border: 1px solid rgba(255, 176, 32, 0.4); border-radius: 6px; padding: 2px 6px;
+  opacity: 0; transition: opacity 120ms;
+}
+.suggest.show { opacity: 1; }
+
+.speed { display: flex; align-items: baseline; gap: 8px; }
+.speed .num { font-size: clamp(44px, 6vw, 96px); font-weight: 600; line-height: 1; }
+.unit { color: var(--muted); font-size: clamp(13px, 1.1vw, 18px); }
+
+.rpm { width: min(82%, 520px); display: flex; flex-direction: column; gap: 6px; }
+.rpm-bar { position: relative; height: 8px; border-radius: 4px; background: #1b1f25; overflow: hidden; }
+.rpm-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #3a4049, var(--text)); }
+.rpm-fill.hot { background: linear-gradient(90deg, #3a4049, var(--brake)); }
+.rpm-red { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(255, 79, 90, 0.25); }
+.rpm-text { text-align: center; color: var(--muted); font-size: clamp(12px, 1vw, 15px); }
+.rpm-text .num { color: var(--text); font-weight: 600; }
+
+.aids { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.pill {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim);
+}
+.pill.on { color: #111; background: var(--amber); border-color: var(--amber); }
+#limiter.on { background: var(--brake); border-color: var(--brake); }
+
+/* Pedals */
+.pedals-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.pedal-bars { display: flex; gap: 8px; }
+.pbar { position: relative; width: clamp(18px, 1.8vw, 28px); background: #1b1f25; border-radius: 6px; overflow: hidden; display: flex; justify-content: center; }
+.pfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
+.pfill.throttle { background: var(--throttle); }
+.pfill.brake { background: var(--brake); }
+.pbar span { position: relative; align-self: flex-start; margin-top: 4px; font-size: 10px; font-weight: 700; mix-blend-mode: difference; }
+
+/* Tyres */
+.tyre-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px 14px; }
+.tyre {
+  position: relative; border-radius: 10px; background: #1b1f25; border: 2px solid transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: background 300ms;
+}
+.tname { position: absolute; top: 4px; left: 7px; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; color: rgba(255,255,255,0.55); }
+.ttemp { font-size: clamp(16px, 1.6vw, 26px); font-weight: 700; }
+.twarn { position: absolute; bottom: 4px; font-size: 9px; font-weight: 800; letter-spacing: 0.1em; }
+.tyre.lock { border-color: var(--brake); }
+.tyre.spin { border-color: var(--amber); }
+
+/* Info */
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat .big { font-size: clamp(20px, 2vw, 32px); font-weight: 600; }
+
+/* Overlay while waiting */
+.overlay {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 11, 13, 0.72); backdrop-filter: blur(6px); transition: opacity 300ms;
+}
+.overlay.hidden { opacity: 0; pointer-events: none; }
+.overlay-box { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--dim); border-top-color: var(--text); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Phones and narrow windows: stack and scroll */
+@media (max-width: 900px) {
+  body { overflow: auto; height: auto; }
+  .top { grid-template-columns: 1fr auto; }
+  .car { display: none; }
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    grid-template-areas:
+      "drive drive"
+      "timing timing"
+      "map map"
+      "pedals pedals"
+      "tyres gforce"
+      "info info";
+  }
+  .map canvas, .gforce canvas, .pedals-body { min-height: 200px; }
+  .info { flex-direction: row; }
+}

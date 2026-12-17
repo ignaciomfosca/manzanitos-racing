@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manzanitos Racing</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-mark"></span>Manzanitos Racing</div>
+  <div class="car"><span id="car-maker"></span> <strong id="car-name">Waiting for car</strong></div>
+  <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting</span></div>
+</header>
+
+<div class="shift" id="shift"></div>
+
+<main class="grid">
+  <section class="panel timing">
+    <div class="label-row"><span class="label">Lap</span><span class="lap-no" id="lap-no">-</span></div>
+    <div class="lap-time num" id="lap-time">0:00.000</div>
+    <div class="delta">
+      <div class="delta-value num" id="delta">-.---</div>
+      <div class="delta-bar"><div class="delta-mid"></div><div class="delta-fill" id="delta-fill"></div></div>
+      <div class="delta-caption">vs best lap</div>
+    </div>
+    <div class="times">
+      <div><span class="label">Last</span><span class="num" id="last">-:--.---</span><span class="sub num" id="last-diff"></span></div>
+      <div class="best"><span class="label">Best</span><span class="num" id="best">-:--.---</span></div>
+      <div><span class="label">Predicted</span><span class="num" id="predicted">-:--.---</span></div>
+    </div>
+    <ol class="laps" id="laps"></ol>
+  </section>
+
+  <section class="panel drive">
+    <div class="gear-wrap">
+      <div class="gear" id="gear">N</div>
+      <div class="suggest" id="suggest"></div>
+    </div>
+    <div class="speed"><span class="num" id="speed">0</span><span class="unit">km/h</span></div>
+    <div class="rpm">
+      <div class="rpm-bar"><div class="rpm-fill" id="rpm-fill"></div><div class="rpm-red" id="rpm-red"></div></div>
+      <div class="rpm-text"><span class="num" id="rpm">0</span> rpm</div>
+    </div>
+    <div class="aids">
+      <span class="pill" id="tcs">TCS</span>
+      <span class="pill" id="asm">ASM</span>
+      <span class="pill" id="limiter">Limiter</span>
+      <span class="pill" id="boost-pill" hidden>Boost <b class="num" id="boost">0.0</b></span>
+    </div>
+  </section>
+
+  <section class="panel map">
+    <div class="label-row"><span class="label">Track</span><span class="hint" id="map-hint">Map appears after one full lap</span></div>
+    <canvas id="map"></canvas>
+  </section>
+
+  <section class="panel pedals">
+    <div class="label-row"><span class="label">Throttle and brake</span><span class="hint">last 10 seconds</span></div>
+    <div class="pedals-body">
+      <canvas id="trace"></canvas>
+      <div class="pedal-bars">
+        <div class="pbar"><div class="pfill throttle" id="thr-bar"></div><span class="num" id="thr">0</span></div>
+        <div class="pbar"><div class="pfill brake" id="brk-bar"></div><span class="num" id="brk">0</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel tyres">
+    <div class="label-row"><span class="label">Tyres</span><span class="hint">°C</span></div>
+    <div class="tyre-grid">
+      <div class="tyre" id="tyre-0"><span class="tname">FL</span><span class="ttemp num">-</span><span class="twarn"></span></div>
+      <div class="tyre" id="tyre-1"><span class="tname">FR</span><span class="ttemp num">-</span><span class="twarn"></span></div>
+      <div class="tyre" id="tyre-2"><span class="tname">RL</span><span class="ttemp num">-</span><span class="twarn"></span></div>
+      <div class="tyre" id="tyre-3"><span class="tname">RR</span><span class="ttemp num">-</span><span class="twarn"></span></div>
+    </div>
+  </section>
+
+  <section class="panel gforce">
+    <div class="label-row"><span class="label">G-force</span><span class="hint num" id="g-text"></span></div>
+    <canvas id="gcircle"></canvas>
+  </section>
+
+  <section class="panel info">
+    <div class="stat"><span class="label">Fuel</span><span class="num big" id="fuel">-</span><span class="sub" id="fuel-sub"></span></div>
+    <div class="stat"><span class="label">Top speed</span><span class="num big" id="top">-</span><span class="sub">km/h this session</span></div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay"><div class="overlay-box"><div class="spinner"></div><span id="overlay-text">Connecting to the dashboard ...</span></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>

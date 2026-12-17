@@ -44,6 +44,21 @@ def test_garbage_is_rejected():
     assert gt7.decrypt(os.urandom(0x128)) == (None, None)
 
 
+def test_session_on_sample_laps():
+    from recording import read_packets
+    from session import Session
+    path = os.path.join(os.path.dirname(__file__), "recordings", "sample-laps.bin")
+    session = Session()
+    for _, data in read_packets(path):
+        ptype, plain = gt7.decrypt(data)
+        state = session.update(gt7.parse(plain), ptype)
+    # Lap times must match what GT7 showed in the game
+    assert [lap["ms"] for lap in session.laps] == [110980, 110809], session.laps
+    assert session.best_ref_ms is not None and len(session.track) > 500
+    assert state["car"]["name"] == "F-type Gr.3"
+    assert state["delta"] is not None
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

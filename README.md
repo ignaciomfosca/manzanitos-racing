@@ -2,7 +2,7 @@
 
 A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzanitos.
 
-> Status: early development. The live receiver works; the dashboard is next.
+> Status: early development. The live receiver and a first dashboard screen work.
 
 ## What it will do
 
@@ -10,7 +10,7 @@ A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzan
 - Show speed, RPM, gear, throttle, brake, tire and lap data in real time
 - Run on a computer on the same network as your PS5
 
-## Try it: live data in your terminal
+## Try it: the dashboard
 
 You need a Mac or PC on the same network as your PS5, with Python 3 (already on every Mac). No installs.
 
@@ -18,12 +18,24 @@ You need a Mac or PC on the same network as your PS5, with Python 3 (already on 
 2. In the project folder, run:
 
    ```bash
-   python3 backend/live.py
+   python3 backend/server.py
    ```
 
-3. It finds the PS5 by itself and prints speed, RPM, gear, throttle and brake while you drive. Press Ctrl+C to stop.
+3. Your browser opens the dashboard at http://localhost:8000. A phone or tablet on the same Wi-Fi can open the other address it prints. Press Ctrl+C in Terminal to stop.
 
-If it cannot find the PS5, pass its address (PS5 **Settings > Network > View Connection Status**): `python3 backend/live.py --ps5 192.168.0.104`. If your Mac asks whether Python may accept incoming connections, press **Allow**.
+No PS5 nearby? Watch two saved laps instead:
+
+```bash
+python3 backend/server.py --replay tests/recordings/sample-laps.bin
+```
+
+The dashboard shows gear, speed, RPM and shift lights, the lap clock with a live delta to your best lap, lap history, a track map drawn from your best lap, throttle and brake traces, tyre temperatures with lock-up and wheelspin warnings, G-force, fuel and top speed. Every value GT7 sends is listed in [docs/telemetry-fields.md](docs/telemetry-fields.md).
+
+## Live data in your terminal
+
+For a quick check without the browser, run `python3 backend/live.py`. It finds the PS5 by itself and prints speed, RPM, gear, throttle and brake while you drive. Press Ctrl+C to stop.
+
+If either one cannot find the PS5, pass its address (PS5 **Settings > Network > View Connection Status**), for example `--ps5 192.168.0.104`. If your Mac asks whether Python may accept incoming connections, press **Allow**.
 
 Every session is saved in `recordings/`. Play one back without the PS5:
 
@@ -36,6 +48,8 @@ python3 backend/replay.py recordings/<file>.bin
 - `backend/live.py` sends a small "heartbeat" to the PS5 (UDP port 33739) every second. GT7 answers with about 60 packets a second on port 33740.
 - Packets are encrypted with Salsa20. `backend/salsa20.py` decrypts them in plain Python.
 - `backend/gt7.py` knows where each value sits in the packet (speed, RPM, gear, tires, laps and more).
+- `backend/session.py` works out what GT7 does not send: lap clock, delta, lap history, track map, wheel slip, fuel per lap.
+- `backend/server.py` serves the page in `dashboard/` and streams the data to it 30 times a second.
 
 ## Branches and releases
 
