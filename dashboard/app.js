@@ -309,5 +309,24 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+// Full screen with the button or the F key. While the page is open the
+// laptop screen stays awake, so it does not dim in the middle of a race.
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+$("fullscreen").addEventListener("click", toggleFullscreen);
+document.addEventListener("keydown", (e) => { if (e.key === "f" || e.key === "F") toggleFullscreen(); });
+
+let wakeLock = null;
+async function keepAwake() {
+  try { if ("wakeLock" in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request("screen"); }
+  catch (e) { /* not allowed right now, try again later */ }
+  if (wakeLock) wakeLock.addEventListener("release", () => { wakeLock = null; });
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
+document.addEventListener("click", keepAwake);
+keepAwake();
+
 connect();
 requestAnimationFrame(frame);
