@@ -11,6 +11,7 @@ same Wi-Fi can open the other address it prints. Ctrl+C to stop.
 import argparse
 import json
 import os
+import signal
 import socket
 import sys
 import threading
@@ -181,6 +182,9 @@ def main():
     ap.add_argument("--no-record", action="store_true", help="do not save a recording")
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
     args = ap.parse_args()
+
+    # Stopping from outside (not Ctrl+C) still saves the recording properly
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
 
     hub = Hub("replay" if args.replay else "live")
     if args.replay:
