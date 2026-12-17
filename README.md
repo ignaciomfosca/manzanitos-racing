@@ -2,13 +2,40 @@
 
 A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzanitos.
 
-> Status: early development. Nothing to install yet.
+> Status: early development. The live receiver works; the dashboard is next.
 
 ## What it will do
 
 - Read the live telemetry data that GT7 sends over your local network
 - Show speed, RPM, gear, throttle, brake, tire and lap data in real time
 - Run on a computer on the same network as your PS5
+
+## Try it: live data in your terminal
+
+You need a Mac or PC on the same network as your PS5, with Python 3 (already on every Mac). No installs.
+
+1. Turn on the PS5 and open Gran Turismo 7.
+2. In the project folder, run:
+
+   ```bash
+   python3 backend/live.py
+   ```
+
+3. It finds the PS5 by itself and prints speed, RPM, gear, throttle and brake while you drive. Press Ctrl+C to stop.
+
+If it cannot find the PS5, pass its address (PS5 **Settings > Network > View Connection Status**): `python3 backend/live.py --ps5 192.168.0.104`. If your Mac asks whether Python may accept incoming connections, press **Allow**.
+
+Every session is saved in `recordings/`. Play one back without the PS5:
+
+```bash
+python3 backend/replay.py recordings/<file>.bin
+```
+
+### How it works
+
+- `backend/live.py` sends a small "heartbeat" to the PS5 (UDP port 33739) every second. GT7 answers with about 60 packets a second on port 33740.
+- Packets are encrypted with Salsa20. `backend/salsa20.py` decrypts them in plain Python.
+- `backend/gt7.py` knows where each value sits in the packet (speed, RPM, gear, tires, laps and more).
 
 ## Branches and releases
 

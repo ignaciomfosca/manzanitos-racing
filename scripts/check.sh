@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Safety check. Check and Release both run this.
-# For now it only checks the basics. When the dashboard's code stack is chosen,
-# add its syntax check and tests here (and later the replay test).
+# Checks the basics, then the Python backend: syntax, tests, and the replay of
+# every sample recording in tests/recordings/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,6 +12,16 @@ done
 # Finds typing mistakes in our own shell scripts
 for s in scripts/*.sh; do
   bash -n "$s"
+done
+
+# Python backend: syntax check, then tests
+python3 -m py_compile backend/*.py tests/*.py
+python3 tests/test_backend.py
+
+# Replays sample recordings (real PS5 data) to make sure they still decode
+for r in tests/recordings/*.bin; do
+  [ -e "$r" ] || continue
+  python3 backend/replay.py "$r" --summary
 done
 
 echo "Check passed."
