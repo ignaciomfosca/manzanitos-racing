@@ -1,4 +1,4 @@
 build/
 __pycache__/
 # Your own drives. Copy one into tests/recordings/ to keep it in the project.
-recordings/
+/recordings/
