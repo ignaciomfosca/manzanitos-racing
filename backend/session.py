@@ -9,9 +9,12 @@ import csv
 import math
 import os
 
+from engineer import Engineer
+
 FPS = 60.0           # GT7 sends one packet per game frame
 MAP_STEP_M = 4.0     # keep one track map point every 4 meters
-SLIP_WARNING = 0.12  # 12 % slower or faster than the car = lock-up or wheelspin
+LOCK_SLIP = 0.20     # wheel 20 % slower than the car while braking = lock-up
+SPIN_SLIP = 0.15     # driven wheel 15 % faster than the car = wheelspin
 
 
 def load_car_names():
@@ -29,20 +32,35 @@ def load_car_names():
 CAR_NAMES = load_car_names()
 
 
+def slip_warnings(t):
+    """Wheel slip per wheel (0.1 = 10 % faster than the car) and lock/spin flags."""
+    speed_ms = t["speed_kmh"] / 3.6
+    slip = [None] * 4
+    if speed_ms > 5:
+        slip = [(-w * r) / speed_ms - 1 for w, r in zip(t["wheel_rps"], t["tyre_radius_m"])]
+    braking = t["brake_pct"] > 5
+    warnings = [
+        ("lock" if s is not None and braking and s < -LOCK_SLIP else
+         "spin" if s is not None and not braking and s > SPIN_SLIP else None)
+        for s in slip
+    ]
+    return slip, warnings
+
+
 class Lap:
     """Distance and time samples for one lap, for the live delta."""
 
     def __init__(self):
         self.distance = [0.0]
         self.time = [0.0]
-        self.points = []  # track map points (x, z)
+        self.points = []  # track map points (x, z, distance)
         self.fuel_start = None
 
     def add(self, distance, seconds, x, z):
         self.distance.append(distance)
         self.time.append(seconds)
-        if not self.points or math.dist(self.points[-1], (x, z)) >= MAP_STEP_M:
-            self.points.append((round(x, 1), round(z, 1)))
+        if not self.points or math.dist(self.points[-1][:2], (x, z)) >= MAP_STEP_M:
+            self.points.append((round(x, 1), round(z, 1), round(distance, 1)))
 
     def time_at(self, distance):
         """Time this lap needed to reach `distance` meters (linear interpolation)."""
@@ -74,6 +92,8 @@ class Session:
         self.track_version = 0
         self.fuel_per_lap = []
         self.last_packet_id = None
+        self.engineer = Engineer()
+        self.proj_idx = 0
 
     def update(self, t, packet_type):
         """Feed one parsed packet. Returns the state for the dashboard."""
@@ -93,9 +113,14 @@ class Session:
         driving = t["on_track"] and not t["paused"] and not t["loading"]
         if driving and t["lap"] > 0:
             self.frames += step
-            self.distance += t["speed_kmh"] / 3.6 * step / FPS
             x, _, z = t["position_xyz"]
+            guess = self.distance + t["speed_kmh"] / 3.6 * step / FPS
+            # Once we know the track, measure distance by where the car is on it,
+            # so every lap uses the same ruler even if you take a different line
+            d = self._project(x, z, guess) if self.track else guess
+            self.distance = max(self.distance, d)
             self.lap.add(self.distance, self.frames / FPS, x, z)
+            self.engineer.frame(t, self.distance, self.frames / FPS, slip_warnings(t)[1])
             if self.lap.fuel_start is None:
                 self.lap.fuel_start = t["fuel_level"]
         self.top_speed = max(self.top_speed, t["speed_kmh"])
@@ -107,8 +132,29 @@ class Session:
             self.last_game_ms = t["last_lap_ms"]
             if self.laps:
                 self.laps[-1]["ms"] = t["last_lap_ms"]
+                self.engineer.set_last_lap_ms(t["last_lap_ms"])
 
         return self._state(t, packet_type)
+
+    def _project(self, x, z, guess):
+        """Distance along the reference lap of the point closest to (x, z)."""
+        pts = self.track
+        lo = max(0, self.proj_idx - 3)
+        hi = min(len(pts) - 1, self.proj_idx + 60)
+        best = None
+        for i in range(lo, hi):
+            (x0, z0, d0), (x1, z1, d1) = pts[i], pts[i + 1]
+            dx, dz = x1 - x0, z1 - z0
+            seg = dx * dx + dz * dz or 1e-9
+            u = max(0.0, min(1.0, ((x - x0) * dx + (z - z0) * dz) / seg))
+            px, pz = x0 + u * dx, z0 + u * dz
+            gap = (x - px) ** 2 + (z - pz) ** 2
+            if best is None or gap < best[0]:
+                best = (gap, i, d0 + u * (d1 - d0))
+        if best is None or best[0] > 30 ** 2:
+            return guess  # off the usual line (or rewound): fall back to speed
+        self.proj_idx = best[1]
+        return best[2]
 
     def _finish_lap(self, t):
         lap = self.lap
@@ -117,8 +163,10 @@ class Session:
         if lap.fuel_start is not None:
             fuel_used = round(lap.fuel_start - t["fuel_level"], 2)
         # Only complete laps count: skip the out lap (lap 0) and tiny laps
-        if self.lap_no and self.lap_no > 0 and self.distance > 500:
-            self.laps.append({"lap": self.lap_no, "ms": ms, "fuel": fuel_used})
+        valid = bool(self.lap_no and self.lap_no > 0 and self.distance > 500)
+        extra = self.engineer.finish_lap(ms, valid)
+        if valid:
+            self.laps.append({"lap": self.lap_no, "ms": ms, "fuel": fuel_used, **(extra or {})})
             if fuel_used and fuel_used > 0:
                 self.fuel_per_lap.append(fuel_used)
             if self.best_ref is None or ms < self.best_ref_ms:
@@ -128,6 +176,7 @@ class Session:
         self.lap = Lap()
         self.frames = 0
         self.distance = 0.0
+        self.proj_idx = 0
 
     def _state(self, t, packet_type):
         lap_s = self.frames / FPS
@@ -138,16 +187,7 @@ class Session:
                 delta = lap_s - ref
                 predicted = (self.best_ref_ms or 0) / 1000 + delta
 
-        speed_ms = t["speed_kmh"] / 3.6
-        slip = [None] * 4
-        if speed_ms > 5:
-            slip = [(-w * r) / speed_ms - 1 for w, r in zip(t["wheel_rps"], t["tyre_radius_m"])]
-        braking = t["brake_pct"] > 5
-        warnings = [
-            ("lock" if s is not None and braking and s < -SLIP_WARNING else
-             "spin" if s is not None and not braking and s > SLIP_WARNING else None)
-            for s in slip
-        ]
+        slip, warnings = slip_warnings(t)
 
         maker, name = CAR_NAMES.get(t["car_id"], ("", f"Car #{t['car_id']}"))
         avg_fuel = sum(self.fuel_per_lap[-5:]) / len(self.fuel_per_lap[-5:]) if self.fuel_per_lap else None
@@ -181,4 +221,5 @@ class Session:
             "pos": [t["position_xyz"][0], t["position_xyz"][2]],
             "track_version": self.track_version,
             "distance": self.distance,
+            "engineer": self.engineer.state(self.distance, lap_s, t["brake_filtered_pct"] is not None),
         }

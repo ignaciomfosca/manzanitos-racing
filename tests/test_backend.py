@@ -58,6 +58,14 @@ def test_session_on_sample_laps():
     assert state["car"]["name"] == "F-type Gr.3"
     assert state["delta"] is not None
 
+    # Engineer screen
+    e = state["engineer"]
+    assert e["corner_count"] >= 5, e["corner_count"]
+    lap = session.laps[0]
+    assert abs(sum(lap["sectors"]) * 1000 - lap["ms"]) < 50, (lap["sectors"], lap["ms"])
+    assert e["theoretical_best"] <= 110.809
+    assert e["corner"] is not None and e["corner"]["time_delta"] is not None
+
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

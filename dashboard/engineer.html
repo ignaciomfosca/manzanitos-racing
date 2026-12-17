@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manzanitos Racing: Engineer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="engineer">
+<header class="top">
+  <div class="left">
+    <div class="brand"><span class="brand-mark"></span>Manzanitos Racing</div>
+    <nav class="tabs"><a href="/">Driver</a><a href="/engineer.html" class="active">Engineer</a></nav>
+  </div>
+  <div class="car"><span id="car-maker"></span> <strong id="car-name">Waiting for car</strong></div>
+  <div class="right">
+    <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting</span></div>
+    <button class="fs" id="fullscreen" title="Full screen (F)">Full screen</button>
+  </div>
+</header>
+
+<main class="eng-grid">
+  <section class="panel eng-map">
+    <div class="label-row">
+      <span class="label">Where the time goes</span>
+      <span class="legend"><i class="gain"></i>faster than best <i class="loss"></i>slower</span>
+    </div>
+    <div class="map-wrap">
+      <canvas id="tmap"></canvas>
+      <div class="map-delta">
+        <span class="label">Lap <b id="lap-no">-</b> vs best</span>
+        <span class="num" id="delta">-.---</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel eng-sectors">
+    <div class="label-row"><span class="label">Sectors</span><span class="hint">this lap · vs best lap · best ever</span></div>
+    <div class="sector-rows" id="sectors"></div>
+    <div class="summary">
+      <div><span class="label">Theoretical best</span><span class="num purple" id="theo">-:--.---</span><span class="sub">best 3 sectors together</span></div>
+      <div><span class="label">Best lap</span><span class="num" id="best">-:--.---</span><span class="sub" id="best-gap"></span></div>
+      <div><span class="label">Average</span><span class="num" id="avg">-:--.---</span><span class="sub">clean laps</span></div>
+      <div><span class="label">Consistency</span><span class="num" id="cons">-</span><span class="sub">lap times vary by</span></div>
+    </div>
+  </section>
+
+  <section class="panel eng-corner">
+    <div class="label-row"><span class="label">Last corner</span><span class="hint" id="corner-of"></span></div>
+    <div class="corner-head">
+      <div class="corner-name" id="corner-name">-</div>
+      <div class="corner-delta num" id="corner-delta"></div>
+    </div>
+    <div class="corner-rows" id="corner-rows"><p class="empty">Corners show up after your first full lap.</p></div>
+    <div class="label-row lost-title"><span class="label">Last lap: biggest losses</span></div>
+    <ol class="lost" id="lost"></ol>
+  </section>
+
+  <section class="panel eng-tyres">
+    <div class="label-row"><span class="label">Tyres</span><span class="hint">°C · 10 s trend</span></div>
+    <div class="tyre-grid">
+      <div class="tyre" id="tyre-0"><span class="tname">FL</span><span class="ttemp num">-</span><span class="ttrend"></span><span class="tcount"></span></div>
+      <div class="tyre" id="tyre-1"><span class="tname">FR</span><span class="ttemp num">-</span><span class="ttrend"></span><span class="tcount"></span></div>
+      <div class="tyre" id="tyre-2"><span class="tname">RL</span><span class="ttemp num">-</span><span class="ttrend"></span><span class="tcount"></span></div>
+      <div class="tyre" id="tyre-3"><span class="tname">RR</span><span class="ttemp num">-</span><span class="ttrend"></span><span class="tcount"></span></div>
+    </div>
+  </section>
+
+  <section class="panel eng-fuel">
+    <span class="label">Fuel</span>
+    <span class="num big" id="fuel">-</span>
+    <div class="kv"><span>Per lap</span><b class="num" id="fuel-lap">-</b></div>
+    <div class="kv"><span>Laps left</span><b class="num" id="fuel-left">-</b></div>
+    <div class="kv"><span>Last lap used</span><b class="num" id="fuel-last">-</b></div>
+  </section>
+
+  <section class="panel eng-aids">
+    <div class="label-row"><span class="label">Grip and aids</span><span class="hint">this lap · last lap</span></div>
+    <div class="kv"><span>Lock-ups</span><b class="num" id="locks">-</b><i class="num" id="locks-last"></i></div>
+    <div class="kv"><span>Wheelspins</span><b class="num" id="spins">-</b><i class="num" id="spins-last"></i></div>
+    <div class="kv"><span>TCS working</span><b class="num" id="tcs">-</b><i class="num" id="tcs-last"></i></div>
+    <div class="kv"><span>ABS working</span><b class="num" id="abs">-</b><i class="num" id="abs-last"></i></div>
+  </section>
+
+  <section class="panel eng-g">
+    <div class="label-row"><span class="label">Peak G</span><span class="hint">this lap · last lap</span></div>
+    <div class="kv"><span>Cornering</span><b class="num" id="g-lat">-</b><i class="num" id="g-lat-last"></i></div>
+    <div class="kv"><span>Braking</span><b class="num" id="g-brk">-</b><i class="num" id="g-brk-last"></i></div>
+    <div class="kv"><span>Accelerating</span><b class="num" id="g-acc">-</b><i class="num" id="g-acc-last"></i></div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay"><div class="overlay-box"><div class="spinner"></div><span id="overlay-text">Connecting to the dashboard ...</span></div></div>
+
+<script src="common.js"></script>
+<script src="engineer.js"></script>
+</body>
+</html>

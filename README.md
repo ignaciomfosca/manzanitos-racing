@@ -31,6 +31,11 @@ python3 backend/server.py --replay tests/recordings/sample-laps.bin
 
 The dashboard shows gear, speed, RPM and shift lights, the lap clock with a live delta to your best lap, lap history, a track map drawn from your best lap, throttle and brake traces, tyre temperatures with lock-up and wheelspin warnings, G-force, fuel and top speed. Every value GT7 sends is listed in [docs/telemetry-fields.md](docs/telemetry-fields.md).
 
+Switch screens with the tabs at the top:
+
+- **Driver**: the main live screen.
+- **Engineer**: what GT7's own screen does not show. A track map colored where you gained or lost time against your best lap, live sectors with your theoretical best and consistency, a card for the last corner (braking point, slowest speed, exit speed against your best), tyre temperature trends, lock-ups and wheelspins, how much TCS and ABS worked, fuel per lap and peak G.
+
 ## Live data in your terminal
 
 For a quick check without the browser, run `python3 backend/live.py`. It finds the PS5 by itself and prints speed, RPM, gear, throttle and brake while you drive. Press Ctrl+C to stop.
@@ -49,6 +54,7 @@ python3 backend/replay.py recordings/<file>.bin
 - Packets are encrypted with Salsa20. `backend/salsa20.py` decrypts them in plain Python.
 - `backend/gt7.py` knows where each value sits in the packet (speed, RPM, gear, tires, laps and more).
 - `backend/session.py` works out what GT7 does not send: lap clock, delta, lap history, track map, wheel slip, fuel per lap.
+- `backend/engineer.py` compares every lap to your best: mini-sectors, sectors, corners, aids and tyres.
 - `backend/server.py` serves the page in `dashboard/` and streams the data to it 30 times a second.
 
 ## Branches and releases

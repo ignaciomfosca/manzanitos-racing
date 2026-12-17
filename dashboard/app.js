@@ -1,50 +1,19 @@
-// Manzanitos Racing dashboard.
-// The Python server sends the car's state about 30 times a second (/stream).
-// We keep the newest one and draw it on every screen refresh.
-
-const $ = (id) => document.getElementById(id);
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const COLORS = {
-  throttle: css("--throttle"), brake: css("--brake"), best: css("--best"),
-  brand: css("--brand"), text: css("--text"), muted: css("--muted"), dim: css("--dim"), line: css("--line"),
-};
+// Driver screen. common.js connects to the server, which sends the car's
+// state about 30 times a second. We keep the newest one and draw it on every
+// screen refresh.
 
 let state = null;          // newest car state
-let status = null;         // connection info
-let track = [];            // map outline from the best lap: [[x, z], ...]
-let trackVersion = -1;
 let trail = [];            // where the car went this lap
 let trailLap = null;
 const trace = [];          // pedals over time: {t, thr, brk}
 const gTrail = [];         // last G-force points
 const TRACE_SECONDS = 10;
 
-// ---------- formatting ----------
-function fmtLap(ms) {
-  if (ms == null || ms <= 0) return "-:--.---";
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor(ms / 1000) % 60;
-  return `${m}:${String(s).padStart(2, "0")}.${String(Math.floor(ms % 1000)).padStart(3, "0")}`;
-}
-function fmtDelta(s) {
-  if (s == null) return "-.---";
-  return (s < 0 ? "−" : "+") + Math.abs(s).toFixed(3);
-}
-function gearLabel(g) { return g === 0 ? "R" : g === 15 ? "N" : String(g); }
-
 // ---------- data in ----------
-function connect() {
-  const es = new EventSource("/stream");
-  es.onmessage = (e) => onState(JSON.parse(e.data));
-  es.addEventListener("status", (e) => { status = JSON.parse(e.data); renderStatus(); });
-  es.onerror = () => { status = { connected: false, server_down: true }; renderStatus(); };
-}
-
 function onState(s) {
   const now = performance.now() / 1000;
   if (state && s.lap < state.lap) { trail = []; track = []; trackVersion = -1; } // restarted
   state = s;
-  if (s.track_version !== trackVersion) loadTrack(s.track_version);
   if (trailLap !== s.lap) { trail = []; trailLap = s.lap; }
   if (s.on_track && !s.paused) {
     const last = trail[trail.length - 1];
@@ -53,38 +22,6 @@ function onState(s) {
   trace.push({ t: now, thr: s.throttle, brk: s.brake });
   while (trace.length && now - trace[0].t > TRACE_SECONDS) trace.shift();
   if (s.g) { gTrail.push(s.g); if (gTrail.length > 45) gTrail.shift(); }
-}
-
-async function loadTrack(version) {
-  trackVersion = version;
-  try {
-    const r = await fetch("/track");
-    const data = await r.json();
-    track = data.points;
-    trackVersion = data.version;
-  } catch (e) { trackVersion = -1; }
-}
-
-// ---------- header ----------
-function renderStatus() {
-  const el = $("status");
-  el.className = "status";
-  let text = "Connecting";
-  if (status && status.server_down) { el.classList.add("lost"); text = "Dashboard server stopped"; }
-  else if (status && status.connected) {
-    el.classList.add(status.source === "replay" ? "replay" : "live");
-    text = `${status.source === "replay" ? "Replay" : "Live"} · ${status.rate} Hz`;
-  } else if (status) { el.classList.add("lost"); text = status.message || "No data"; }
-  $("status-text").textContent = text;
-
-  const overlay = $("overlay");
-  const waiting = !status || !status.connected;
-  overlay.classList.toggle("hidden", !waiting);
-  if (waiting) {
-    $("overlay-text").textContent = status && status.server_down
-      ? "The dashboard server is not running. Start it with: python3 backend/server.py"
-      : (status && status.message) || "Connecting to the dashboard ...";
-  }
 }
 
 // ---------- shift lights ----------
@@ -105,8 +42,6 @@ function renderShift(s) {
 }
 
 // ---------- panels ----------
-function setText(id, v) { const el = $(id); if (el.textContent !== v) el.textContent = v; }
-
 function renderTiming(s) {
   setText("lap-no", s.total_laps > 0 ? `${s.lap} / ${s.total_laps}` : String(Math.max(s.lap, 0)));
   setText("lap-time", fmtLap(s.lap_time * 1000));
@@ -171,20 +106,6 @@ function renderPedals(s) {
   setText("brk", String(Math.round(s.brake)));
 }
 
-function tyreColor(c) {
-  // cold blue -> working green -> hot amber -> too hot red
-  const stops = [[40, [77, 163, 255]], [65, [47, 213, 138]], [95, [47, 213, 138]], [110, [255, 176, 32]], [125, [255, 79, 90]]];
-  if (c <= stops[0][0]) return stops[0][1];
-  for (let i = 1; i < stops.length; i++) {
-    if (c <= stops[i][0]) {
-      const [a, ca] = stops[i - 1], [b, cb] = stops[i];
-      const k = (c - a) / (b - a);
-      return ca.map((v, j) => Math.round(v + (cb[j] - v) * k));
-    }
-  }
-  return stops[stops.length - 1][1];
-}
-
 function renderTyres(s) {
   s.tyre_temp.forEach((c, i) => {
     const el = $(`tyre-${i}`);
@@ -212,30 +133,12 @@ function renderInfo(s) {
 }
 
 // ---------- canvases ----------
-function prepCanvas(cv) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  }
-  const ctx = cv.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  return [ctx, w, h];
-}
-
 function drawMap(s) {
   const [ctx, w, h] = prepCanvas($("map"));
   const outline = track.length > 10 ? track : trail;
   $("map-hint").textContent = track.length > 10 ? "from your best lap" : "map appears after one full lap";
   if (outline.length < 2) return;
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  for (const [x, z] of outline) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
-  const pad = 14;
-  const scale = Math.min((w - pad * 2) / (maxX - minX || 1), (h - pad * 2) / (maxZ - minZ || 1));
-  const ox = (w - (maxX - minX) * scale) / 2, oz = (h - (maxZ - minZ) * scale) / 2;
-  // GT7: x grows to the east, z grows to the south, so z can be drawn straight down
-  const P = ([x, z]) => [ox + (x - minX) * scale, oz + (z - minZ) * scale];
+  const P = fitTrack(outline, w, h, 14);
 
   const line = (pts, color, width, close) => {
     ctx.beginPath();
@@ -294,39 +197,14 @@ function drawG(s) {
 }
 
 // ---------- main loop ----------
-let lastCar = null;
 function frame() {
   const s = state;
   if (s) {
-    if (lastCar !== s.car.id) {
-      lastCar = s.car.id;
-      setText("car-maker", s.car.maker);
-      setText("car-name", s.car.name);
-    }
     renderShift(s); renderTiming(s); renderDrive(s); renderPedals(s); renderTyres(s); renderInfo(s);
     drawMap(s); drawTrace(); drawG(s);
   }
   requestAnimationFrame(frame);
 }
 
-// Full screen with the button or the F key. While the page is open the
-// laptop screen stays awake, so it does not dim in the middle of a race.
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => {});
-}
-$("fullscreen").addEventListener("click", toggleFullscreen);
-document.addEventListener("keydown", (e) => { if (e.key === "f" || e.key === "F") toggleFullscreen(); });
-
-let wakeLock = null;
-async function keepAwake() {
-  try { if ("wakeLock" in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request("screen"); }
-  catch (e) { /* not allowed right now, try again later */ }
-  if (wakeLock) wakeLock.addEventListener("release", () => { wakeLock = null; });
-}
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
-document.addEventListener("click", keepAwake);
-keepAwake();
-
-connect();
+connect(onState);
 requestAnimationFrame(frame);
