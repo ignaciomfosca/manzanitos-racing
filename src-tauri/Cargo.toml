@@ -11,3 +11,6 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 manzanitos = { path = "../backend" }
 tauri = { version = "2", features = [] }
+tauri-plugin-updater = "2"
+tauri-plugin-dialog = "2"
+serde_json = "1" # tauri reads plugin settings from tauri.conf.json with it
