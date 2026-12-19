@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Manzanitos Racing",
+  "version": "0.1.0",
+  "identifier": "com.manzanitos.racing",
+  "build": {
+    "frontendDist": "../dashboard"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Live GT7 telemetry dashboard",
+    "longDescription": "A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzanitos. Not affiliated with Sony Interactive Entertainment or Polyphony Digital.",
+    "license": "MIT",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  }
+}

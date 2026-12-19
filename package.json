@@ -1,0 +1,15 @@
+{
+  "name": "manzanitos-racing",
+  "private": true,
+  "license": "MIT",
+  "description": "Only here for the Tauri command line tool. The app itself is Rust plus the dashboard/ page.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "replay": "tauri dev -- -- --replay ../tests/recordings/sample-laps.bin",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

@@ -1,6 +1,6 @@
 # What GT7 sends: the saved data
 
-Every recording keeps the full packets exactly as the PS5 sent them, about 60 a second, so nothing is lost. These are all the values inside each packet. `backend/gt7.py` decodes them.
+Every recording keeps the full packets exactly as the PS5 sent them, about 60 a second, so nothing is lost. These are all the values inside each packet. `backend/src/gt7.rs` decodes them.
 
 The **Your lap** column shows the range from Memph's two saved laps (Jaguar F-type Gr.3, `tests/recordings/sample-laps.bin`). Type **A** values are always there, **B** and **~** values only when GT7 sends the bigger packet type (we ask for `~`).
 
@@ -89,6 +89,6 @@ The **Your lap** column shows the range from Memph's two saved laps (Jaguar F-ty
 
 ## Calculated by the dashboard
 
-GT7 does not send these. `backend/session.py` works them out: current lap time, live delta to your best lap, predicted lap time, lap history, track map (from your best lap), wheel slip with lock-up and wheelspin warnings, fuel per lap and laps of fuel left, and top speed.
+GT7 does not send these. `backend/src/session.rs` works them out: current lap time, live delta to your best lap, predicted lap time, lap history, track map (from your best lap), wheel slip with lock-up and wheelspin warnings, fuel per lap and laps of fuel left, and top speed.
 
 Car names come from the community list at [ddm999/gt7info](https://github.com/ddm999/gt7info) (MIT-0).
