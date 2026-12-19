@@ -1,0 +1,11 @@
+[package]
+name = "manzanitos"
+description = "GT7 telemetry engine for Manzanitos Racing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

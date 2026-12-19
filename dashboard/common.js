@@ -112,7 +112,7 @@ function renderStatus() {
   overlay.classList.toggle("hidden", !waiting);
   if (waiting) {
     $("overlay-text").textContent = status && status.server_down
-      ? "The dashboard server is not running. Start it with: python3 backend/server.py"
+      ? "The dashboard server is not running. Open Manzanitos Racing again (or run: cargo run -p manzanitos)."
       : (status && status.message) || "Connecting to the dashboard ...";
   }
 }

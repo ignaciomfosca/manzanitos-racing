@@ -1,0 +1,18 @@
+# The Rust part of the project is a "workspace": two packages that build together.
+#   backend/    the telemetry engine (receive, decrypt, laps, engineer, web server)
+#               plus a command line tool, `manzanitos`
+#   src-tauri/  the desktop app: a window around the dashboard, using the engine
+[workspace]
+members = ["backend", "src-tauri"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# Smaller, faster release builds
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

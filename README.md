@@ -2,7 +2,7 @@
 
 A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzanitos.
 
-> Status: early development. The live receiver and a first dashboard screen work.
+> Status: early development. The desktop app, the live receiver and two dashboard screens work.
 
 ## What it will do
 
@@ -10,24 +10,23 @@ A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzan
 - Show speed, RPM, gear, throttle, brake, tire and lap data in real time
 - Run on a computer on the same network as your PS5
 
-## Try it: the dashboard
+## Install the app (for friends)
 
-You need a Mac or PC on the same network as your PS5, with Python 3 (already on every Mac). No installs.
+1. Open the latest [Release](https://github.com/ignaciomfosca/manzanitos-racing/releases/latest) and download the file for your computer:
+   - **Mac**: the `.dmg`. Open it and drag Manzanitos Racing to Applications.
+   - **Windows**: the `-setup.exe`.
+   - **Linux**: the `.AppImage` or `.deb`.
+2. Turn on the PS5, open Gran Turismo 7, then open Manzanitos Racing. It finds the PS5 by itself.
 
-1. Turn on the PS5 and open Gran Turismo 7.
-2. In the project folder, run:
+The app is free and not signed with a paid certificate, so the first launch shows a warning:
 
-   ```bash
-   python3 backend/server.py
-   ```
+- **Mac**: right-click the app, choose **Open**, then **Open** again. If macOS says the app "is damaged", run `xattr -cr "/Applications/Manzanitos Racing.app"` in Terminal once.
+- **Windows**: on "Windows protected your PC", click **More info**, then **Run anyway**.
+- If your computer asks whether the app may accept incoming network connections, press **Allow**. That is how the PS5 data comes in.
 
-3. Your browser opens the dashboard at http://localhost:8000. A phone or tablet on the same Wi-Fi can open the other address it prints. Press Ctrl+C in Terminal to stop.
+The window title shows an address like `http://192.168.0.20:8000`: open it on a phone or tablet on the same Wi-Fi to see the dashboard there too. Every session is saved in **Documents/Manzanitos Racing/recordings**.
 
-No PS5 nearby? Watch two saved laps instead:
-
-```bash
-python3 backend/server.py --replay tests/recordings/sample-laps.bin
-```
+## What you see
 
 The dashboard shows gear, speed, RPM and shift lights, the lap clock with a live delta to your best lap, lap history, a track map drawn from your best lap, throttle and brake traces, tyre temperatures with lock-up and wheelspin warnings, G-force, fuel and top speed. Every value GT7 sends is listed in [docs/telemetry-fields.md](docs/telemetry-fields.md).
 
@@ -36,26 +35,51 @@ Switch screens with the tabs at the top:
 - **Driver**: the main live screen.
 - **Engineer**: what GT7's own screen does not show. A track map colored where you gained or lost time against your best lap, live sectors with your theoretical best and consistency, a card for the last corner (braking point, slowest speed, exit speed against your best), tyre temperature trends, lock-ups and wheelspins, how much TCS and ABS worked, fuel per lap and peak G.
 
-## Live data in your terminal
+## Work on the code
 
-For a quick check without the browser, run `python3 backend/live.py`. It finds the PS5 by itself and prints speed, RPM, gear, throttle and brake while you drive. Press Ctrl+C to stop.
+The app is a [Tauri](https://tauri.app) app: a small Rust program that uses the computer's own web view to show the dashboard page.
 
-If either one cannot find the PS5, pass its address (PS5 **Settings > Network > View Connection Status**), for example `--ps5 192.168.0.104`. If your Mac asks whether Python may accept incoming connections, press **Allow**.
+| Folder | What it is | Language |
+|---|---|---|
+| `dashboard/` | The screens | HTML, CSS, JavaScript |
+| `backend/` | The engine: receive, decrypt, laps, engineer, web server. Also the `manzanitos` command line tool | Rust |
+| `src-tauri/` | The desktop app: opens a window on the dashboard | Rust |
+| `tests/recordings/` | Real PS5 recordings for offline work and tests | |
 
-Every session is saved in `recordings/`. Play one back without the PS5:
+### One-time setup (Mac)
 
-```bash
-python3 backend/replay.py recordings/<file>.bin
-```
+1. Xcode command line tools: `xcode-select --install`
+2. Rust: follow [rustup.rs](https://rustup.rs) (one command in Terminal)
+3. Node.js (only for the Tauri build tool): [nodejs.org](https://nodejs.org), then `npm install` in the project folder
+
+Windows and Linux need a few more pieces, listed in [Tauri's prerequisites](https://tauri.app/start/prerequisites/).
+
+### Everyday commands
+
+| What | Command |
+|---|---|
+| Open the app, live from the PS5 | `npm run dev` |
+| Open the app with two saved laps (no PS5 needed) | `npm run replay` |
+| Dashboard in your browser instead of a window | `cargo run -p manzanitos` |
+| Same, with the saved laps | `cargo run -p manzanitos -- --replay tests/recordings/sample-laps.bin` |
+| Live numbers in the terminal | `cargo run -p manzanitos -- live` |
+| Check a recording | `cargo run -p manzanitos -- replay recordings/<file>.bin --summary` |
+| Run every check, like GitHub does | `scripts/check.sh` |
+| Build the installer for this computer | `scripts/build.sh v0.1.0` |
+
+While `npm run dev` or `cargo run` is open, changes to `dashboard/` show after a page reload (Cmd+R). Changes to Rust code need a restart. If the PS5 is not found, add its address (PS5 **Settings > Network > View Connection Status**): `cargo run -p manzanitos -- --ps5 192.168.0.104`. The command line tool saves recordings in `recordings/`.
 
 ### How it works
 
-- `backend/live.py` sends a small "heartbeat" to the PS5 (UDP port 33739) every second. GT7 answers with about 60 packets a second on port 33740.
-- Packets are encrypted with Salsa20. `backend/salsa20.py` decrypts them in plain Python.
-- `backend/gt7.py` knows where each value sits in the packet (speed, RPM, gear, tires, laps and more).
-- `backend/session.py` works out what GT7 does not send: lap clock, delta, lap history, track map, wheel slip, fuel per lap.
-- `backend/engineer.py` compares every lap to your best: mini-sectors, sectors, corners, aids and tyres.
-- `backend/server.py` serves the page in `dashboard/` and streams the data to it 30 times a second.
+- `backend/src/net.rs` sends a small "heartbeat" to the PS5 (UDP port 33739) every second. GT7 answers with about 60 packets a second on port 33740.
+- Packets are encrypted with Salsa20. `backend/src/salsa20.rs` decrypts them.
+- `backend/src/gt7.rs` knows where each value sits in the packet (speed, RPM, gear, tires, laps and more).
+- `backend/src/session.rs` works out what GT7 does not send: lap clock, delta, lap history, track map, wheel slip, fuel per lap.
+- `backend/src/engineer.rs` compares every lap to your best: mini-sectors, sectors, corners, aids and tyres.
+- `backend/src/server.rs` serves the page in `dashboard/` and streams the data to it 30 times a second. The release build carries the page inside the program.
+- `src-tauri/src/main.rs` starts all of that and opens the window.
+
+The backend was first written in Python and moved to Rust for a smaller, faster app. `backend/tests/golden/` keeps what the Python version computed for the sample laps, and a test checks that the Rust version gives the same numbers.
 
 ## Branches and releases
 
@@ -73,8 +97,8 @@ Every push to `develop` and every pull request runs **Check** (`scripts/check.sh
    - `patch` for fixes (v0.1.0 to v0.1.1)
    - `minor` for new features (v0.1.1 to v0.2.0)
    - `major` for big milestones (v0.9.0 to v1.0.0)
-3. Leave **Dry run** ticked to preview: it shows the version and notes and keeps the zip with the run, but publishes nothing.
-4. Run it again with **Dry run** unticked to publish. It checks the code, moves `main` to `develop`, adds the version tag and creates a GitHub Release with a zip your friends can download.
+3. Leave **Dry run** ticked to preview: it shows the version and notes and keeps the installers with the run for 7 days, but publishes nothing.
+4. Run it again with **Dry run** unticked to publish. It checks the code, builds installers on Mac, Windows and Linux, moves `main` to `develop`, adds the version tag and creates a GitHub Release with the installers.
 
 ## License
 
