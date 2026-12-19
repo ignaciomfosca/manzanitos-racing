@@ -1,10 +1,13 @@
 # The Release button. Run it from the Actions tab ("Run workflow").
 # It takes the tested code on develop and publishes it for your friends:
-#   check -> pick version -> build zip -> move main to develop -> tag vX.Y.Z -> GitHub Release
+#   check -> pick version -> build installers on Mac, Windows and Linux
+#   -> move main to develop -> tag vX.Y.Z -> GitHub Release with the installers
 #
-# "Dry run" is ticked by default: it builds the zip and shows the version and
-# notes, but publishes nothing. Untick it to really release.
-# Needs no secrets: it uses GitHub's built-in token.
+# "Dry run" is ticked by default: it builds the installers and shows the
+# version and notes, but publishes nothing. Untick it to really release.
+# Needs no secrets: it uses GitHub's built-in token. The installers are not
+# signed (signing costs money), so Mac and Windows show a warning the first
+# time. The README explains how to open them anyway.
 name: Release
 
 on:
@@ -26,13 +29,25 @@ permissions:
 concurrency: release
 
 jobs:
-  release:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      next: ${{ steps.v.outputs.next }}
+      sha: ${{ steps.v.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: develop
           fetch-depth: 0 # full history, so we can read old tags
+
+      - name: Linux libraries for the app window
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
 
       - name: Check
         run: scripts/check.sh
@@ -60,47 +75,111 @@ jobs:
           fi
           echo "Releasing $NEXT (last: ${LAST:-none})"
           echo "next=$NEXT" >> "$GITHUB_OUTPUT"
+          # Every build below uses this exact commit, even if develop moves meanwhile
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git log "$RANGE" --no-merges --pretty='- %s' > notes.md
           [ -s notes.md ] || echo "- No changes listed." > notes.md
           cat notes.md
 
-      - name: Build
-        run: scripts/build.sh "${{ steps.v.outputs.next }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
+          retention-days: 7
+
+  # One machine per system, because each installer must be built on its own system.
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            os: macos-latest
+            args: --target universal-apple-darwin # one app for Apple chips and Intel Macs
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - name: windows
+            os: windows-latest
+            args: ""
+            targets: ""
+          - name: linux
+            os: ubuntu-22.04 # older Linux, so the installer also works on older systems
+            args: ""
+            targets: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - name: Linux libraries for the app window
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the installer
+        shell: bash
+        run: scripts/build.sh "${{ needs.prepare.outputs.next }}" ${{ matrix.args }}
+      # Kept with the run for 7 days, so a dry run can be downloaded and tried
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manzanitos-racing-${{ needs.prepare.outputs.next }}-${{ matrix.name }}
+          path: build/*
+          retention-days: 7
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Summary
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          NEXT: ${{ needs.prepare.outputs.next }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            echo "### Dry run: ${{ steps.v.outputs.next }} (nothing was published)" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Dry run: $NEXT (nothing was published)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Download the installers from the Artifacts list of this run." >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "### Released ${{ steps.v.outputs.next }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Released $NEXT" >> "$GITHUB_STEP_SUMMARY"
           fi
-          cat notes.md >> "$GITHUB_STEP_SUMMARY"
-
-      # In a dry run, the zip is kept with the run for 7 days so you can download and try it.
-      - name: Keep the zip with this run
-        if: inputs.dry_run
-        uses: actions/upload-artifact@v7
-        with:
-          name: manzanitos-racing-${{ steps.v.outputs.next }}
-          path: build/*.zip
-          retention-days: 7
+          cat dist/notes.md >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Installers:" >> "$GITHUB_STEP_SUMMARY"
+          ls dist | grep -v '^notes.md$' | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
 
       # main becomes an exact copy of develop. This fails safely if main
       # has commits that develop does not have.
       - name: Move main and add the tag
         if: ${{ !inputs.dry_run }}
+        env:
+          NEXT: ${{ needs.prepare.outputs.next }}
         run: |
           git push origin HEAD:main
-          git tag "${{ steps.v.outputs.next }}"
-          git push origin "${{ steps.v.outputs.next }}"
+          git tag "$NEXT"
+          git push origin "$NEXT"
 
       - name: Create the GitHub Release
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ needs.prepare.outputs.next }}
         run: |
-          gh release create "${{ steps.v.outputs.next }}" build/*.zip \
-            --title "Manzanitos Racing ${{ steps.v.outputs.next }}" \
+          mv dist/notes.md notes.md
+          gh release create "$NEXT" dist/* \
+            --title "Manzanitos Racing $NEXT" \
             --notes-file notes.md
