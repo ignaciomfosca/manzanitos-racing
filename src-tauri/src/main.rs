@@ -14,7 +14,9 @@ use std::thread;
 use manzanitos::net;
 use manzanitos::options::Options;
 use manzanitos::server::{self, Hub};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_updater::UpdaterExt;
 
 fn main() {
     // The app accepts the same options as the command line tool, for example
@@ -25,6 +27,8 @@ fn main() {
     });
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             // Recordings go to Documents/Manzanitos Racing/recordings, easy to find and share
             let record_dir = opts
@@ -65,8 +69,58 @@ fn main() {
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(800.0, 500.0)
                 .build()?;
+
+            // Look for a new version in the background, so the app opens right away.
+            // Skipped while developing (npm run dev), where it would always find one.
+            if !cfg!(debug_assertions) {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = check_for_update(handle).await {
+                        eprintln!("Update check failed: {e}");
+                    }
+                });
+            }
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("Manzanitos Racing could not start");
+}
+
+/// Auto-update. Reads latest.json from the newest GitHub Release. If it names
+/// a newer version, asks the driver first (never in the middle of a race
+/// without asking), then downloads it, checks its signature and restarts.
+///
+/// The signature check matters: the app only installs files signed with the
+/// project's private key, so nobody else can push an "update" to friends.
+async fn check_for_update(app: AppHandle) -> tauri_plugin_updater::Result<()> {
+    let Some(update) = app.updater()?.check().await? else {
+        return Ok(()); // already up to date, or offline
+    };
+    let question = format!(
+        "Manzanitos Racing {} is ready (you have {}).\n\nInstall it now? The app closes and opens again in a few seconds.",
+        update.version, update.current_version
+    );
+    let handle = app.clone();
+    app.dialog()
+        .message(question)
+        .title("Update available")
+        .buttons(MessageDialogButtons::OkCancelCustom("Update now".into(), "Later".into()))
+        .show(move |yes| {
+            if !yes {
+                return; // asked again next time the app opens
+            }
+            tauri::async_runtime::spawn(async move {
+                match update.download_and_install(|_, _| {}, || {}).await {
+                    Ok(()) => handle.restart(),
+                    Err(e) => {
+                        handle
+                            .dialog()
+                            .message(format!("The update could not be installed: {e}\n\nYou can download it from the project's Releases page."))
+                            .title("Update failed")
+                            .show(|_| {});
+                    }
+                }
+            });
+        });
+    Ok(())
 }

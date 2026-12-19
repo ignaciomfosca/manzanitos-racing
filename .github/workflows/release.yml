@@ -5,9 +5,13 @@
 #
 # "Dry run" is ticked by default: it builds the installers and shows the
 # version and notes, but publishes nothing. Untick it to really release.
-# Needs no secrets: it uses GitHub's built-in token. The installers are not
-# signed (signing costs money), so Mac and Windows show a warning the first
-# time. The README explains how to open them anyway.
+# Needs two repository secrets for auto-updates: TAURI_SIGNING_PRIVATE_KEY
+# and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (README, "Auto-updates"). They sign
+# each update, so the app only installs updates that really come from us.
+# A dry run works without them; a real release stops if they are missing.
+# The installers are not signed by Apple or Microsoft (that costs money),
+# so Mac and Windows show a warning the first time. The README explains how
+# to open them anyway.
 name: Release
 
 on:
@@ -125,6 +129,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build the installer
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: scripts/build.sh "${{ needs.prepare.outputs.next }}" ${{ matrix.args }}
       # Kept with the run for 7 days, so a dry run can be downloaded and tried
       - uses: actions/upload-artifact@v7
@@ -146,6 +153,27 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # latest.json tells installed apps that this version exists and where
+      # to download it. The app reads it from the newest release.
+      - name: Write the update file
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          NEXT: ${{ needs.prepare.outputs.next }}
+        run: |
+          mv dist/notes.md notes.md
+          if ! scripts/latest-json.sh "$NEXT" dist notes.md > latest.json; then
+            rm -f latest.json
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning::No signed update files. Add the two TAURI_SIGNING secrets (README, Auto-updates) before a real release."
+            else
+              echo "::error::No signed update files, so installed apps could not update. Add the two TAURI_SIGNING secrets (README, Auto-updates), then run Release again."
+              exit 1
+            fi
+          else
+            mv latest.json dist/latest.json
+            cat dist/latest.json
+          fi
+
       - name: Summary
         env:
           DRY_RUN: ${{ inputs.dry_run }}
@@ -157,10 +185,10 @@ jobs:
           else
             echo "### Released $NEXT" >> "$GITHUB_STEP_SUMMARY"
           fi
-          cat dist/notes.md >> "$GITHUB_STEP_SUMMARY"
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Installers:" >> "$GITHUB_STEP_SUMMARY"
-          ls dist | grep -v '^notes.md$' | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+          echo "Files:" >> "$GITHUB_STEP_SUMMARY"
+          ls dist | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
 
       # main becomes an exact copy of develop. This fails safely if main
       # has commits that develop does not have.
@@ -179,7 +207,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NEXT: ${{ needs.prepare.outputs.next }}
         run: |
-          mv dist/notes.md notes.md
           gh release create "$NEXT" dist/* \
             --title "Manzanitos Racing $NEXT" \
             --notes-file notes.md

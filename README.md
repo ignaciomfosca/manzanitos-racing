@@ -15,7 +15,7 @@ A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzan
 1. Open the latest [Release](https://github.com/ignaciomfosca/manzanitos-racing/releases/latest) and download the file for your computer:
    - **Mac**: the `.dmg`. Open it and drag Manzanitos Racing to Applications.
    - **Windows**: the `-setup.exe`.
-   - **Linux**: the `.AppImage` or `.deb`.
+   - **Linux**: the `.AppImage` (updates itself) or the `.deb` / `.rpm`.
 2. Turn on the PS5, open Gran Turismo 7, then open Manzanitos Racing. It finds the PS5 by itself.
 
 The app is free and not signed with a paid certificate, so the first launch shows a warning:
@@ -23,6 +23,8 @@ The app is free and not signed with a paid certificate, so the first launch show
 - **Mac**: right-click the app, choose **Open**, then **Open** again. If macOS says the app "is damaged", run `xattr -cr "/Applications/Manzanitos Racing.app"` in Terminal once.
 - **Windows**: on "Windows protected your PC", click **More info**, then **Run anyway**.
 - If your computer asks whether the app may accept incoming network connections, press **Allow**. That is how the PS5 data comes in.
+
+**Updates are automatic.** When a new version is out, the app asks "Install it now?" when it opens. Press **Update now** and it restarts with the new version in a few seconds, or **Later** to be asked next time. Nothing to download by hand.
 
 The window title shows an address like `http://192.168.0.20:8000`: open it on a phone or tablet on the same Wi-Fi to see the dashboard there too. Every session is saved in **Documents/Manzanitos Racing/recordings**.
 
@@ -80,6 +82,21 @@ While `npm run dev` or `cargo run` is open, changes to `dashboard/` show after a
 - `src-tauri/src/main.rs` starts all of that and opens the window.
 
 The backend was first written in Python and moved to Rust for a smaller, faster app. `backend/tests/golden/` keeps what the Python version computed for the sample laps, and a test checks that the Rust version gives the same numbers.
+
+### Auto-updates
+
+Every Release also publishes `latest.json`, a small file that says "the newest version is 0.3.0, and here is where to download it for Mac, Windows and Linux". The app reads it each time it opens.
+
+Each update file is **signed**, like a wax seal on a letter. The app only installs files sealed with the project's private key, so nobody else can send fake updates to your friends. The private key lives in two GitHub secrets (hidden settings only the Release workflow can read):
+
+| Secret name | What goes in it |
+|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY` | The private key: one long line of letters |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password that unlocks it |
+
+To add them: repository **Settings > Secrets and variables > Actions > New repository secret**, once per row. The matching public key (safe to share) is already in `src-tauri/tauri.conf.json`.
+
+Keep a backup of both values in a password manager. If they are lost, new versions can't be signed, and everyone would need to download and install the app by hand once, from a new key.
 
 ## Branches and releases
 
