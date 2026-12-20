@@ -37,11 +37,25 @@ fn main() {
                 .flatten()
                 .map(|d| d.join("Manzanitos Racing").join("recordings"));
 
-            let hub = Hub::new(if opts.replay.is_some() {
-                "replay"
-            } else {
-                "live"
-            });
+            // Settings (recordings, tyre compound) in the app's own settings folder
+            let settings_path = app
+                .path()
+                .app_config_dir()
+                .ok()
+                .map(|d| d.join("settings.json"));
+
+            let hub = Hub::with_storage(
+                if opts.replay.is_some() {
+                    "replay"
+                } else {
+                    "live"
+                },
+                record_dir,
+                settings_path,
+            );
+            // Compresses and cleans up old recordings now and then
+            let h = hub.clone();
+            thread::spawn(move || server::run_housekeeping(h));
             let worker_hub = hub.clone();
             let o = opts.clone();
             thread::spawn(move || match &o.replay {
@@ -50,7 +64,7 @@ fn main() {
                         worker_hub.set_message(format!("Cannot replay: {e}"));
                     }
                 }
-                None => server::run_live(worker_hub, o.ps5, o.packet_type, record_dir),
+                None => server::run_live(worker_hub, o.ps5, o.packet_type),
             });
 
             // The web server picks 8000, or the next free port

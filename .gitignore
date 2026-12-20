@@ -5,3 +5,4 @@ __pycache__/
 /target/
 node_modules/
 src-tauri/gen/
+/manzanitos-settings.json

@@ -50,11 +50,20 @@ fn recordings_dir() -> PathBuf {
 
 /// The dashboard: web server plus a thread that reads the PS5 or a recording.
 fn serve(opts: &Options) {
-    let hub = Hub::new(if opts.replay.is_some() {
-        "replay"
-    } else {
-        "live"
-    });
+    // Settings sit next to the recordings folder, in manzanitos-settings.json
+    let hub = Hub::with_storage(
+        if opts.replay.is_some() {
+            "replay"
+        } else {
+            "live"
+        },
+        opts.record.then(recordings_dir),
+        Some(PathBuf::from("manzanitos-settings.json")),
+    );
+    if opts.record {
+        let h = hub.clone();
+        thread::spawn(move || server::run_housekeeping(h));
+    }
     let worker_hub = hub.clone();
     let o = opts.clone();
     thread::spawn(move || match &o.replay {
@@ -63,12 +72,7 @@ fn serve(opts: &Options) {
                 fail(&e.to_string());
             }
         }
-        None => server::run_live(
-            worker_hub,
-            o.ps5,
-            o.packet_type,
-            o.record.then(recordings_dir),
-        ),
+        None => server::run_live(worker_hub, o.ps5, o.packet_type),
     });
 
     let listener = server::bind(opts.port).unwrap_or_else(|_| {
