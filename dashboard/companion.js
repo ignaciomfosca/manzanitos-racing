@@ -141,7 +141,7 @@ function onState(s) { state = s; }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
-// Four tyre blocks around a car body, each colored by its temperature.
+// Four tyre blocks laid out like the car seen from above, each colored by its temperature.
 function tyreCard(x) {
   const tyre = (t, pos) => {
     const [r, g, b] = tyreColor(t);
@@ -150,8 +150,7 @@ function tyreCard(x) {
   };
   const [fl, fr, rl, rr] = x.tyres;
   return `<section class="panel comp-card comp-tyres ${x.tone}"><span class="label">${esc(x.q)}</span>` +
-    `<div class="car-tyres">${tyre(fl, "fl")}${tyre(fr, "fr")}<div class="car-body"></div>${tyre(rl, "rl")}${tyre(rr, "rr")}</div>` +
-    `<div class="comp-sub tyre-verdict">${esc(x.a)}</div></section>`;
+    `<div class="car-tyres">${tyre(fl, "fl")}${tyre(fr, "fr")}${tyre(rl, "rl")}${tyre(rr, "rr")}</div></section>`;
 }
 
 function frame() {
