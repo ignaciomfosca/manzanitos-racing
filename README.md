@@ -121,6 +121,10 @@ Every push to `develop` and every pull request runs **Check** (`scripts/check.sh
 3. Leave **Dry run** ticked to preview: it shows the version and notes and keeps the installers with the run for 7 days, but publishes nothing.
 4. Run it again with **Dry run** unticked to publish. It checks the code, builds installers on Mac, Windows and Linux, moves `main` to `develop`, adds the version tag and creates a GitHub Release with the installers.
 
+## Contributing
+
+Ideas, bug reports and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how: fork, pull request into `develop`, Check, review.
+
 ## License
 
 [MIT](LICENSE). You can use, modify and share this project freely.
