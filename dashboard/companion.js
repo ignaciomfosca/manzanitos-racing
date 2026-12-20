@@ -51,14 +51,19 @@ function answers(s) {
     const perLap = `${per.toFixed(2)} L/lap`;
     if (togo == null) out.push({ q: "Fuel", a: `${lasts.toFixed(1)} laps`, sub: perLap, tone: lasts < 2 ? "bad" : "" });
     else {
+      // What is left in the tank at the flag, in litres and in laps
       const spare = lasts - togo;
-      if (spare >= FUEL_MARGIN_LAPS) out.push({ q: "Fuel", a: "OK", sub: `+${spare.toFixed(1)} laps · ${perLap}`, tone: "good" });
+      const leftL = s.fuel - togo * per;
+      const fmt = (v, d, unit) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)} ${unit}`;
+      let tip, tone;
+      if (spare >= FUEL_MARGIN_LAPS) { tip = "No saving needed"; tone = "good"; }
       else {
         // litres to save on each remaining lap so the tank lasts to the flag
         const save = ((togo + FUEL_MARGIN_LAPS) * per - s.fuel) / Math.max(togo, 0.1);
-        const canSave = save / per <= 0.15;
-        out.push({ q: "Fuel", a: canSave ? `Save ${save.toFixed(2)} L/lap` : "Short", sub: `−${Math.abs(spare).toFixed(1)} laps · ${perLap}`, tone: canSave ? "warn" : "bad" });
+        if (save / per <= 0.15) { tip = `Save ${save.toFixed(2)} L/lap`; tone = "warn"; }
+        else { tip = "Pit needed"; tone = "bad"; }
       }
+      out.push({ q: "Fuel at the flag", fuel: { litres: fmt(leftL, 1, "L"), laps: fmt(spare, 1, "laps"), perLap: `${per.toFixed(2)} L/lap`, tip }, a: "", sub: "", tone });
     }
   }
 
@@ -123,6 +128,14 @@ function onState(s) { state = s; }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
+// Fuel left at the flag in litres (big) and in laps, then what to do.
+function fuelCard(x) {
+  const f = x.fuel;
+  return `<section class="panel comp-card comp-fuel ${x.tone}"><span class="label">${esc(x.q)}</span>` +
+    `<div class="fuel-nums"><span class="comp-answer num">${esc(f.litres)}</span><span class="fuel-laps num">${esc(f.laps)}</span></div>` +
+    `<div class="fuel-tip"><b>${esc(f.tip)}</b><span class="comp-sub">${esc(f.perLap)}</span></div></section>`;
+}
+
 // Pace verdict on top, then the last laps with their times (best in purple).
 function paceCard(x) {
   const rows = x.history.map((l) =>
@@ -146,7 +159,7 @@ function tyreCard(x) {
 
 function frame() {
   if (state) {
-    const html = answers(state).map((x) => x.tyres ? tyreCard(x) : x.history ? paceCard(x) :
+    const html = answers(state).map((x) => x.tyres ? tyreCard(x) : x.history ? paceCard(x) : x.fuel ? fuelCard(x) :
       `<section class="panel comp-card ${x.tone}"><span class="label">${esc(x.q)}</span>` +
       `<div class="comp-answer">${esc(x.a)}</div><div class="comp-sub">${esc(x.sub)}</div></section>`).join("");
     setHtml("answers", html);

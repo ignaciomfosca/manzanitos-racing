@@ -562,6 +562,13 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 .comp-card.bad .comp-answer { color: var(--brake); }
 .comp-card.warn { border-color: rgba(255, 176, 32, 0.45); }
 .comp-card.bad { border-color: rgba(255, 79, 90, 0.55); background: linear-gradient(160deg, rgba(255, 79, 90, 0.10), var(--panel) 60%); }
+.fuel-nums { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.fuel-laps { font-size: clamp(20px, 2.4vw, 40px); font-weight: 700; color: var(--muted); }
+.fuel-tip { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.fuel-tip b { font-size: clamp(16px, 1.8vw, 30px); }
+.comp-fuel.good .fuel-tip b { color: var(--throttle); }
+.comp-fuel.warn .fuel-tip b { color: var(--amber); }
+.comp-fuel.bad .fuel-tip b { color: var(--brake); }
 .comp-pace { justify-content: flex-start; gap: 8px; }
 .comp-pace .comp-answer { font-size: clamp(26px, 3.4vw, 56px); }
 .pace-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -590,6 +597,9 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
   .comp-answer { font-size: 10vh; }
   .comp-sub { font-size: 3.4vh; }
   .comp-pace { gap: 2px; }
+  .fuel-laps { font-size: 5vh; }
+  .fuel-tip { padding-top: 4px; }
+  .fuel-tip b { font-size: 4.4vh; }
   .comp-pace .comp-answer { font-size: 6vh; }
   .comp-pace .comp-sub { font-size: 3vh; }
   .pace-laps li { font-size: 3.2vh; padding: 0; line-height: 1.25; }
