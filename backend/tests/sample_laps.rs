@@ -62,6 +62,9 @@ fn laps_match_the_game() {
     assert!(e.corner.as_ref().is_some_and(|c| c.time_delta.is_some()));
 }
 
+/// Fields added after the Python version, so the golden file cannot have them.
+const NEW_IN_RUST: &[&str] = &["corner_refs"];
+
 /// Compares two JSON values. Numbers may differ by a tiny rounding amount.
 fn same(path: &str, want: &Value, got: &Value, errors: &mut Vec<String>) {
     match (want, got) {
@@ -91,7 +94,10 @@ fn same(path: &str, want: &Value, got: &Value, errors: &mut Vec<String>) {
                     None => errors.push(format!("{path}.{k}: missing in Rust")),
                 }
             }
-            for k in b.keys().filter(|k| !a.contains_key(*k)) {
+            for k in b
+                .keys()
+                .filter(|k| !a.contains_key(*k) && !NEW_IN_RUST.contains(&k.as_str()))
+            {
                 errors.push(format!("{path}.{k}: only in Rust"));
             }
         }

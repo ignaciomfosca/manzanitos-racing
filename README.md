@@ -1,6 +1,6 @@
 # Manzanitos Racing
 
-A live telemetry dashboard for Gran Turismo 7 on PS5, made by and for the Manzanitos.
+A live telemetry dashboard for Gran Turismo 7 on PS5. Made by Memph for La Pandilla Manzanita.
 
 > Status: early development. The desktop app, the live receiver and two dashboard screens work.
 
@@ -35,7 +35,10 @@ The dashboard shows gear, speed, RPM and shift lights, the lap clock with a live
 Switch screens with the tabs at the top:
 
 - **Driver**: the main live screen.
+- **Coach**: a second screen for the driver, big enough to read on a straight. Your delta to your best lap, the next corner with one tip from last time ("Throttle sooner: your exit was 5 km/h slower"), the corners where you lose the most time, a corner-by-corner color strip and your theoretical best.
 - **Engineer**: what GT7's own screen does not show. A track map colored where you gained or lost time against your best lap, live sectors with your theoretical best and consistency, a card for the last corner (braking point, slowest speed, exit speed against your best), tyre temperature trends, lock-ups and wheelspins, how much TCS and ABS worked, fuel per lap and peak G.
+
+**End session** shows a summary: best lap, theoretical best, average, consistency, every lap and the corners that cost you time. It also opens by itself when the car stands still for 30 seconds or the game stops sending data. **About** shows the version and lets you set a driver name, saved on that device only. There are no accounts: everything runs on your own computer and network.
 
 ## Work on the code
 

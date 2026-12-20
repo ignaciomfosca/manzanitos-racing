@@ -273,6 +273,13 @@ fn handle(mut conn: TcpStream, hub: &Hub) -> io::Result<()> {
             "application/json",
             hub.track_json().as_bytes(),
         ),
+        // The About box asks for the version (the same number as the app's)
+        "/about" => respond(
+            &mut conn,
+            "200 OK",
+            "application/json",
+            format!("{{\"version\":\"{}\"}}", env!("CARGO_PKG_VERSION")).as_bytes(),
+        ),
         _ => {
             let name = if path == "/" {
                 "index.html"

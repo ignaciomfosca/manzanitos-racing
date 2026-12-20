@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manzanitos Racing: Coach</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="coach">
+<header class="top" id="top"></header>
+
+<main class="coach-grid">
+  <section class="panel c-delta" id="c-delta-panel">
+    <div class="label-row"><span class="label">Lap <b id="lap-no">-</b> vs your best</span><span class="num c-laptime" id="lap-time">0:00.000</span></div>
+    <div class="c-delta-value num" id="delta">-.--</div>
+    <div class="c-delta-sub" id="delta-sub">Drive one full lap: it becomes your reference.</div>
+    <div class="c-theo"><span class="label">Theoretical best</span><span class="num purple" id="theo">-:--.---</span><span class="sub" id="theo-sub"></span></div>
+  </section>
+
+  <section class="panel c-next">
+    <div class="label-row"><span class="label">Next corner</span><span class="num c-dist" id="next-dist"></span></div>
+    <div class="c-next-name" id="next-name">-</div>
+    <div class="c-tip" id="next-tip"></div>
+    <div class="c-ref" id="next-ref"></div>
+  </section>
+
+  <section class="panel c-last">
+    <div class="label-row"><span class="label">Last corner</span></div>
+    <div class="c-last-head"><span class="c-last-name" id="last-name">-</span><span class="num c-last-delta" id="last-delta"></span></div>
+    <div class="c-last-why" id="last-why"></div>
+  </section>
+
+  <section class="panel c-focus">
+    <div class="label-row"><span class="label">Where to find time</span><span class="hint">vs best lap, this session</span></div>
+    <ol class="c-focus-list" id="focus"></ol>
+  </section>
+
+  <section class="panel c-strip">
+    <div class="label-row"><span class="label">This lap, corner by corner</span><span class="hint"><span class="good">green</span> faster · <span class="bad">red</span> slower than best</span></div>
+    <div class="c-chips" id="chips"></div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay"><div class="overlay-box"><div class="spinner"></div><span id="overlay-text">Connecting to the dashboard ...</span></div></div>
+
+<script src="common.js"></script>
+<script src="coach.js"></script>
+</body>
+</html>

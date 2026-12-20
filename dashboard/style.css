@@ -128,7 +128,9 @@ body {
   gap: clamp(6px, 1vh, 12px);
 }
 
-.timing { grid-area: timing; }
+.timing { grid-area: timing; transition: border-color 300ms, background 300ms; }
+.timing.ahead, .c-delta.ahead { border-color: rgba(47, 213, 138, 0.55); background: linear-gradient(160deg, rgba(47, 213, 138, 0.10), var(--panel) 60%); }
+.timing.behind, .c-delta.behind { border-color: rgba(255, 79, 90, 0.55); background: linear-gradient(160deg, rgba(255, 79, 90, 0.10), var(--panel) 60%); }
 .drive  { grid-area: drive; align-items: center; justify-content: center; }
 .map    { grid-area: map; }
 .pedals { grid-area: pedals; }
@@ -136,7 +138,9 @@ body {
 .info   { grid-area: info; justify-content: space-around; }
 .gforce { grid-area: gforce; }
 
-canvas { display: block; width: 100%; flex: 1; min-height: 0; }
+/* min-width: 0 matters: without it a canvas in a row can only grow. On a
+   Retina screen it then grew every frame and pushed the pedal bars off. */
+canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 
 /* Timing */
 .lap-no { font-size: clamp(14px, 1.3vw, 20px); font-weight: 600; }
@@ -186,6 +190,8 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; }
 .rpm-red { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(255, 79, 90, 0.25); }
 .rpm-text { text-align: center; color: var(--muted); font-size: clamp(12px, 1vw, 15px); }
 .rpm-text .num { color: var(--text); font-weight: 600; }
+.rpm-text .num.hot { color: var(--brake); }
+.rpm-text { font-size: clamp(14px, 1.3vw, 20px); }
 
 .aids { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .pill {
@@ -197,6 +203,8 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; }
 
 /* Pedals */
 .pedals-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.pedals-body canvas { width: 0; }
+.pedal-bars { flex: none; }
 .pedal-bars { display: flex; gap: 8px; }
 .pbar { position: relative; width: clamp(18px, 1.8vw, 28px); background: #1b1f25; border-radius: 6px; overflow: hidden; display: flex; justify-content: center; }
 .pfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
@@ -232,7 +240,7 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Phones and narrow windows: stack and scroll */
-@media (max-width: 900px) {
+@media (max-width: 900px) and (orientation: portrait) {
   body { overflow: auto; height: auto; }
   .top { grid-template-columns: 1fr auto; }
   .car { display: none; }
@@ -324,7 +332,7 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; }
 .eng-fuel .kv { grid-template-columns: 1fr auto; }
 .eng-fuel .big { font-size: clamp(24px, 2.4vw, 36px); font-weight: 600; }
 
-@media (max-width: 900px) {
+@media (max-width: 900px) and (orientation: portrait) {
   .eng-grid {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto;
@@ -334,3 +342,205 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; }
 }
 .map-delta .num.good { color: var(--throttle); }
 .map-delta .num.bad { color: var(--brake); }
+
+/* ---------- Header extras ---------- */
+.driver-name { font-weight: 600; color: var(--text); font-size: clamp(12px, 0.9vw, 14px); }
+.driver-name:empty { display: none; }
+.muted { color: var(--muted); }
+
+/* ---------- About box ---------- */
+.modal {
+  position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 11, 13, 0.72); backdrop-filter: blur(6px); transition: opacity 200ms; padding: 16px;
+}
+.modal.hidden { opacity: 0; pointer-events: none; }
+.modal-box {
+  position: relative; width: min(560px, 100%); max-height: 100%; overflow: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 24px; display: flex; flex-direction: column; gap: 16px; font-size: 14px; line-height: 1.5; color: var(--muted);
+}
+.modal-close {
+  position: absolute; top: 12px; right: 14px; background: none; border: none; color: var(--muted);
+  font-size: 24px; line-height: 1; cursor: pointer;
+}
+.modal-close:hover { color: var(--text); }
+.about-head { display: flex; align-items: center; gap: 14px; }
+.about-head h2 { color: var(--text); font-size: 20px; letter-spacing: 0.04em; }
+.about-head .sub b { color: var(--text); }
+.brand-mark.big { width: 34px; height: 34px; }
+.about-screens { display: flex; flex-direction: column; gap: 8px; }
+.about-screens div { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; }
+.about-screens b { color: var(--text); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field input {
+  font: inherit; font-size: 16px; color: var(--text); background: #0d0f12; border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; outline: none;
+}
+.field input:focus { border-color: var(--dim); }
+.about-links { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.about-links a { color: var(--text); }
+.fine { font-size: 11px; color: var(--dim); }
+
+/* ---------- Coach screen ---------- */
+.coach-grid {
+  flex: 1; min-height: 0; display: grid; gap: var(--gap);
+  grid-template-columns: 1.1fr 1fr;
+  grid-template-rows: 1.25fr 1fr auto;
+  grid-template-areas:
+    "delta next"
+    "last focus"
+    "strip strip";
+}
+.c-delta { grid-area: delta; transition: border-color 300ms, background 300ms; }
+.c-next { grid-area: next; }
+.c-last { grid-area: last; }
+.c-focus { grid-area: focus; }
+.c-strip { grid-area: strip; }
+.label b { color: var(--text); }
+
+.c-laptime { font-size: clamp(14px, 1.4vw, 22px); font-weight: 600; color: var(--muted); }
+.c-delta-value {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  font-size: clamp(64px, 13vw, 200px); font-weight: 800; line-height: 1; letter-spacing: -0.03em; color: var(--muted);
+}
+.c-delta-value.good { color: var(--throttle); }
+.c-delta-value.bad { color: var(--brake); }
+.c-theo { display: flex; align-items: baseline; justify-content: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
+.c-theo .num { font-size: clamp(16px, 1.6vw, 24px); font-weight: 700; }
+.c-delta-sub { text-align: center; color: var(--muted); font-size: clamp(13px, 1.3vw, 20px); }
+
+.c-dist { font-size: clamp(14px, 1.4vw, 22px); font-weight: 600; color: var(--muted); }
+.c-next-name { font-size: clamp(40px, 6vw, 96px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.c-tip { font-size: clamp(18px, 2vw, 32px); font-weight: 600; line-height: 1.25; flex: 1; }
+.c-tip.bad { color: var(--amber); }
+.c-tip.good { color: var(--throttle); }
+.c-tip.muted { color: var(--muted); font-weight: 500; font-size: clamp(14px, 1.3vw, 20px); }
+.c-ref { font-size: clamp(12px, 1vw, 15px); color: var(--muted); }
+
+.c-last-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.c-last-name { font-size: clamp(28px, 3.4vw, 54px); font-weight: 800; }
+.c-last-delta { font-size: clamp(28px, 3.4vw, 54px); font-weight: 800; }
+.c-last-why { display: flex; flex-direction: column; gap: 6px; font-size: clamp(15px, 1.6vw, 24px); font-weight: 600; }
+
+.c-focus-list { list-style: none; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.c-focus-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; }
+.c-focus-list .fn { font-size: clamp(16px, 1.6vw, 24px); font-weight: 700; }
+.c-focus-list .fbar { height: 8px; border-radius: 4px; background: #1b1f25; overflow: hidden; }
+.c-focus-list .fbar i { display: block; height: 100%; background: var(--brake); border-radius: 4px; }
+.c-focus-list b { font-size: clamp(16px, 1.6vw, 24px); }
+.c-focus-list .ftip { grid-column: 1 / 4; font-size: clamp(12px, 1vw, 15px); color: var(--muted); }
+.c-focus-list li.empty { display: block; font-size: clamp(13px, 1.1vw, 16px); color: var(--muted); }
+
+.c-chips { display: flex; gap: 6px; }
+.chip {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px; border-radius: 10px; background: #1b1f25; border: 2px solid transparent;
+}
+.chip b { font-size: clamp(16px, 1.6vw, 24px); }
+.chip span { font-size: clamp(11px, 0.9vw, 14px); font-weight: 600; min-height: 1.2em; }
+.chip.next { border-color: var(--text); }
+
+
+@media (max-width: 600px) {
+  body.coach { overflow: auto; height: auto; }
+  .coach-grid { grid-template-columns: 1fr; grid-template-areas: "delta" "next" "last" "focus" "strip"; }
+  .c-chips { flex-wrap: wrap; }
+  .chip { flex: 0 0 calc(25% - 6px); }
+}
+
+/* Engineer extras */
+.c-chips.small { gap: 4px; }
+.c-chips.small .chip { padding: 4px 2px; border-radius: 7px; }
+.c-chips.small .chip b { font-size: 13px; }
+.c-chips.small .chip span { font-size: 10px; }
+.fuel-note { font-size: 13px; min-height: 1em; }
+.fuel-note:empty { display: none; }
+
+/* Session summary */
+.summary-box { width: min(760px, 100%); }
+.summary-box h2 { color: var(--text); font-size: clamp(22px, 2.4vw, 32px); }
+.sum-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sum-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.sum-stats .num { color: var(--text); font-size: clamp(18px, 1.8vw, 26px); font-weight: 700; }
+.sum-stats .num.purple { color: var(--best); }
+.sum-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.sum-laps, .sum-corners { list-style: none; margin-top: 6px; max-height: 32vh; overflow: auto; }
+.sum-laps li, .sum-corners li { display: grid; grid-template-columns: 1fr auto 4.5em; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.sum-laps b, .sum-corners b { color: var(--text); }
+.sum-laps i, .sum-corners i { font-style: normal; text-align: right; font-size: 12px; }
+.sum-laps li.best b, .sum-laps li.best i { color: var(--best); }
+.sum-actions { display: flex; justify-content: flex-end; }
+.btn { font: inherit; font-weight: 600; color: #111; background: var(--text); border: none; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+@media (max-width: 600px) { .sum-cols { grid-template-columns: 1fr; } }
+
+/* Small, short windows (a phone held sideways): tighter header */
+@media (max-height: 500px), (max-width: 900px) {
+  .brand-name, .car, .driver-name { display: none; }
+  .top { grid-template-columns: 1fr auto; }
+  .left { gap: 10px; }
+  .right { gap: 6px; }
+  .status { font-size: 11px; }
+}
+
+/* Phone held sideways (short and wide): everything on one screen, no scrolling.
+   Sizes follow the screen height (vh) so they shrink with it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  body { padding: 6px; gap: 6px; }
+  .top { padding: 0 2px; }
+  .tabs a, .fs { padding: 3px 8px; font-size: 10px; }
+  .status-text, #status-text { display: none; }
+  .panel { padding: 8px 10px; gap: 4px; border-radius: 10px; }
+  .label, .hint { font-size: 9px; }
+
+  /* Driver */
+  .grid { grid-template-rows: 1fr 0.55fr; }
+  .lap-time { font-size: 7vh; }
+  .delta-value { font-size: 8vh; }
+  .times .num { font-size: 4.2vh; }
+  .laps, .delta-caption { display: none; }
+  .gear { font-size: 24vh; }
+  .speed .num { font-size: 10vh; }
+  .pill { font-size: 9px; padding: 2px 6px; }
+  .ttemp { font-size: 4.5vh; }
+  .stat .big { font-size: 5vh; }
+  .stat .sub, .info .sub { font-size: 9px; }
+
+  /* Engineer */
+  .eng-grid { grid-template-rows: 1fr 0.5fr; }
+  .sector { padding: 3px 8px; }
+  .sector .stime { font-size: 5vh; }
+  .sector .sbest, .summary .sub, .corner-row .vs, .lost-title, .lost, .eng-corner .c-chips + .label-row { display: none; }
+  .summary { gap: 4px 8px; padding-top: 4px; }
+  .summary .num { font-size: 4vh; }
+  .corner-name, .corner-delta { font-size: 6vh; }
+  .corner-row { padding: 3px 8px; }
+  .corner-row .verdict { font-size: 3.6vh; }
+  .map-delta .num { font-size: 8vh; }
+  .kv { padding: 2px 0; font-size: 11px; }
+  .kv b { font-size: 4vh; }
+  .eng-fuel .big { font-size: 6vh; }
+  .ttrend { font-size: 9px; }
+  .tname, .tcount, .fuel-note, .eng-corner .c-chips, .eng-corner .lost-title, .stat .sub + .sub, .eng-sectors .hint { display: none; }
+  .corner-name, .corner-delta { font-size: 5vh; white-space: nowrap; }
+  .kv b { white-space: nowrap; font-size: 3.6vh; }
+  .info .stat:last-child .sub { display: none; }
+
+  /* Coach */
+  .coach-grid { grid-template-rows: 1.3fr 1fr auto; }
+  .c-delta-value { font-size: 20vh; }
+  .c-delta-sub { font-size: 3.6vh; }
+  .c-theo { padding-top: 4px; }
+  .c-theo .num { font-size: 4vh; }
+  .c-theo .sub, .c-ref, .c-focus-list .ftip, .c-strip .label-row { display: none; }
+  .c-laptime, .c-dist { font-size: 4vh; }
+  .c-next-name { font-size: 11vh; }
+  .c-tip { font-size: 5vh; }
+  .c-tip.muted { font-size: 4vh; }
+  .c-last-name, .c-last-delta { font-size: 7vh; }
+  .c-last-why { font-size: 3.6vh; gap: 0; }
+  .c-focus-list { gap: 6px; }
+  .c-focus-list .fn, .c-focus-list b { font-size: 4.6vh; }
+  .chip { padding: 3px 2px; border-radius: 7px; }
+  .chip b { font-size: 4.4vh; }
+  .chip span { font-size: 3vh; }
+}
