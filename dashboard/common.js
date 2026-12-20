@@ -144,6 +144,7 @@ function fitTrack(points, w, h, pad) {
 const SCREENS = [
   ["/", "Driver"],
   ["/coach.html", "Coach"],
+  ["/companion.html", "Companion"],
   ["/engineer.html", "Engineer"],
 ];
 function buildHeader() {
@@ -234,6 +235,7 @@ function buildAbout() {
     <div class="about-screens">
       <div><b>Driver</b><span>Gear, speed, delta and the basics, for a screen next to the TV.</span></div>
       <div><b>Coach</b><span>Big and simple, for a quick look on a straight: which corner is next and where you lose time.</span></div>
+      <div><b>Companion</b><span>Straight answers for long races: fuel to the finish, which lap to pit, laps to go, pace and tyres.</span></div>
       <div><b>Engineer</b><span>Everything in detail, for a friend watching you drive.</span></div>
     </div>
     <label class="field">

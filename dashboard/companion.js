@@ -1,0 +1,146 @@
+// Companion screen: answers the questions a driver asks in a long race, with
+// nobody on the radio to ask. Each card is one question with a short, final
+// answer, so you never do the math while driving.
+//
+// Lap numbers follow the game: "lap 10" is the lap you are on now, and "end of
+// lap 14" is when you cross the line after it. GT7 does not send tyre wear or
+// other cars, so those questions are not here.
+
+const FUEL_MARGIN_LAPS = 0.1;   // keep a little fuel spare in every answer
+const TREND_LAPS = 5;           // pace trend looks at this many recent laps
+
+// How far around the current lap the car is, from 0 (line) to almost 1.
+function lapFraction(s) {
+  const len = s.engineer.lap_length;
+  if (len) return Math.min(0.999, Math.max(0, s.distance / len));
+  if (s.best_ms) return Math.min(0.999, (s.lap_time * 1000) / s.best_ms);
+  return 0;
+}
+
+const fuelOff = (s) => s.fuel_capacity > 0 && s.laps.length > 0 && s.fuel_per_lap == null && s.fuel >= s.fuel_capacity;
+const isRace = (s) => s.total_laps > 0;
+
+// Laps still to drive until the flag, counting the part of this lap left.
+function lapsToGo(s) {
+  if (!isRace(s)) return null;
+  return Math.max(0, s.total_laps - (s.lap - 1) - lapFraction(s));
+}
+
+// Every answer: {q, a, sub, tone}. tone: good, warn, bad or "" (neutral).
+function answers(s) {
+  const out = [];
+  const f = lapFraction(s);
+  const togo = lapsToGo(s);
+  const per = s.fuel_per_lap;
+  const hasFuel = s.fuel_capacity > 0;
+
+  // 1. Laps to go
+  if (!isRace(s)) out.push({ q: "How many laps are left?", a: "No lap count", sub: "Not a race with a set number of laps", tone: "" });
+  else if (s.lap > s.total_laps) out.push({ q: "How many laps are left?", a: "Finished", sub: `Race of ${s.total_laps} laps`, tone: "good" });
+  else out.push({
+    q: "How many laps are left?",
+    a: `${togo.toFixed(1)} laps`,
+    sub: s.lap === s.total_laps ? "Last lap: the flag is at the next line" : `Flag at the end of lap ${s.total_laps}. You are on lap ${s.lap}.`,
+    tone: s.lap === s.total_laps ? "good" : "",
+  });
+
+  // 2. Fuel to finish, and how much to save
+  if (!hasFuel) out.push({ q: "Do I have enough fuel?", a: "No fuel data", sub: "This car does not send fuel", tone: "" });
+  else if (fuelOff(s)) out.push({ q: "Do I have enough fuel?", a: "Fuel use is off", sub: "The tank stays full in this race", tone: "good" });
+  else if (per == null) out.push({ q: "Do I have enough fuel?", a: "After 1 lap", sub: "Needs one full lap to measure your use", tone: "" });
+  else {
+    const lasts = s.fuel / per;
+    if (togo == null) out.push({ q: "Do I have enough fuel?", a: `${lasts.toFixed(1)} laps of fuel`, sub: `left at ${per.toFixed(2)} L per lap (no lap count in this session)`, tone: lasts < 2 ? "bad" : "" });
+    else {
+      const spare = lasts - togo;
+      if (spare >= FUEL_MARGIN_LAPS) out.push({ q: "Do I have enough fuel?", a: "Yes", sub: `${spare.toFixed(1)} laps spare at ${per.toFixed(2)} L per lap`, tone: "good" });
+      else {
+        // litres to save on each remaining lap so the tank lasts to the flag
+        const save = ((togo + FUEL_MARGIN_LAPS) * per - s.fuel) / Math.max(togo, 0.1);
+        const share = save / per;
+        out.push({
+          q: "Do I have enough fuel?",
+          a: share <= 0.15 ? `Save ${save.toFixed(2)} L/lap` : "No",
+          sub: share <= 0.15
+            ? `Short by ${Math.abs(spare).toFixed(1)} laps. Saving ${Math.round(share * 100)}% per lap gets you home.`
+            : `Short by ${Math.abs(spare).toFixed(1)} laps. Too much to save: plan a stop.`,
+          tone: share <= 0.15 ? "warn" : "bad",
+        });
+      }
+    }
+  }
+
+  // 3. When to pit (fuel)
+  if (hasFuel && !fuelOff(s) && per != null) {
+    const lasts = s.fuel / per - FUEL_MARGIN_LAPS;
+    const k = Math.floor(lasts - (1 - f));   // full laps after this one
+    const pitLap = s.lap + k;
+    const togoNow = lapsToGo(s);
+    const save = togoNow != null ? ((togoNow + FUEL_MARGIN_LAPS) * per - s.fuel) / Math.max(togoNow, 0.1) : 0;
+    if (isRace(s) && pitLap >= s.total_laps) out.push({ q: "When should I pit?", a: "No stop", sub: "Your fuel reaches the flag", tone: "good" });
+    else if (isRace(s) && save / per <= 0.15 && k >= 0) out.push({ q: "When should I pit?", a: "No stop if you save", sub: `Otherwise at the end of lap ${pitLap}`, tone: "warn" });
+    else if (k < 0) out.push({ q: "When should I pit?", a: "Pit now", sub: "Fuel runs out before the end of this lap", tone: "bad" });
+    else out.push({
+      q: "When should I pit?",
+      a: `End of lap ${pitLap}`,
+      sub: k === 0 ? "This lap: box at the next line" : `${k} more full lap${k === 1 ? "" : "s"} after this one`,
+      tone: k <= 1 ? "warn" : "",
+    });
+  } else out.push({ q: "When should I pit?", a: fuelOff(s) ? "No stop" : "-", sub: fuelOff(s) ? "Fuel use is off. Tyre wear is not sent by GT7." : "Shows after 1 lap with fuel use", tone: fuelOff(s) ? "good" : "" });
+
+  // 4. Pace trend over the last few clean laps
+  const best = s.best_ms;
+  const recent = s.laps.slice(-TREND_LAPS).filter((l) => best && l.ms <= best * 1.07).map((l) => l.ms / 1000);
+  if (recent.length < 3) out.push({ q: "Am I getting faster?", a: "-", sub: "Needs 3 clean laps", tone: "" });
+  else {
+    // straight line through the lap times: how much they changed from first to last
+    const n = recent.length, xm = (n - 1) / 2, ym = recent.reduce((a, b) => a + b, 0) / n;
+    let num = 0, den = 0;
+    recent.forEach((y, x) => { num += (x - xm) * (y - ym); den += (x - xm) ** 2; });
+    const change = (num / den) * (n - 1);
+    const sub = `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} s over the last ${n} laps`;
+    if (change < -0.15) out.push({ q: "Am I getting faster?", a: "Faster", sub, tone: "good" });
+    else if (change > 0.15) out.push({ q: "Am I getting faster?", a: "Slower", sub, tone: "bad" });
+    else out.push({ q: "Am I getting faster?", a: "Steady", sub, tone: "" });
+  }
+
+  // 5. Consistency
+  const c = s.engineer.consistency;
+  if (c == null) out.push({ q: "Is my pace consistent?", a: "-", sub: "Needs 2 clean laps", tone: "" });
+  else out.push({
+    q: "Is my pace consistent?",
+    a: `±${c.toFixed(2)} s`,
+    sub: c <= 0.3 ? "Very consistent" : c <= 0.7 ? "Fairly consistent" : "Lap times jump around",
+    tone: c <= 0.3 ? "good" : c <= 0.7 ? "" : "warn",
+  });
+
+  // 6. Tyre temperatures (GT7 sends no wear)
+  const names = ["Front left", "Front right", "Rear left", "Rear right"];
+  const temps = s.tyre_temp;
+  const hot = temps.map((t, i) => [t, i]).filter(([t]) => t > 100).sort((a, b) => b[0] - a[0]);
+  const cold = temps.map((t, i) => [t, i]).filter(([t]) => t < 60).sort((a, b) => a[0] - b[0]);
+  if (hot.length) out.push({ q: "Are my tyres OK?", a: `${names[hot[0][1]]} hot`, sub: hot.map(([t, i]) => `${names[i]} ${Math.round(t)}°C`).join(" · "), tone: hot[0][0] > 110 ? "bad" : "warn" });
+  else if (cold.length) out.push({ q: "Are my tyres OK?", a: cold.length === 4 ? "All cold" : `${names[cold[0][1]]} cold`, sub: "Push a little to bring them up", tone: "warn" });
+  else out.push({ q: "Are my tyres OK?", a: "In the window", sub: `${Math.round(Math.min(...temps))} to ${Math.round(Math.max(...temps))}°C. GT7 does not send wear.`, tone: "good" });
+
+  return out;
+}
+
+// ---------- screen ----------
+let state = null;
+function onState(s) { state = s; }
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+
+function frame() {
+  if (state) {
+    const html = answers(state).map((x) =>
+      `<section class="panel comp-card ${x.tone}"><span class="label">${esc(x.q)}</span>` +
+      `<div class="comp-answer">${esc(x.a)}</div><div class="comp-sub">${esc(x.sub)}</div></section>`).join("");
+    setHtml("answers", html);
+  }
+  requestAnimationFrame(frame);
+}
+
+connect(onState);
+requestAnimationFrame(frame);

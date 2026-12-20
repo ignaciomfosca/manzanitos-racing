@@ -547,3 +547,26 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
   .chip b { font-size: 4.4vh; }
   .chip span { font-size: 3vh; }
 }
+
+/* ---------- Companion screen ---------- */
+.comp-grid {
+  flex: 1; min-height: 0; display: grid; gap: var(--gap);
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr);
+}
+.comp-card { justify-content: space-between; transition: border-color 300ms, background 300ms; }
+.comp-answer { font-size: clamp(30px, 4.6vw, 76px); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.comp-sub { font-size: clamp(13px, 1.25vw, 20px); color: var(--muted); }
+.comp-card.good .comp-answer { color: var(--throttle); }
+.comp-card.warn .comp-answer { color: var(--amber); }
+.comp-card.bad .comp-answer { color: var(--brake); }
+.comp-card.warn { border-color: rgba(255, 176, 32, 0.45); }
+.comp-card.bad { border-color: rgba(255, 79, 90, 0.55); background: linear-gradient(160deg, rgba(255, 79, 90, 0.10), var(--panel) 60%); }
+@media (max-width: 900px) and (orientation: portrait) {
+  body.companion { overflow: auto; height: auto; }
+  .comp-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+  .comp-card { min-height: 150px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .comp-answer { font-size: 10vh; }
+  .comp-sub { font-size: 3.4vh; }
+}

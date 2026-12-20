@@ -36,6 +36,7 @@ Switch screens with the tabs at the top:
 
 - **Driver**: the main live screen.
 - **Coach**: a second screen for the driver, big enough to read on a straight. Your delta to your best lap, the next corner with one tip from last time ("Throttle sooner: your exit was 5 km/h slower"), the corners where you lose the most time, a corner-by-corner color strip and your theoretical best.
+- **Companion**: straight answers to the questions you ask yourself in a long race: laps to go (for example "10.5 laps, flag at the end of lap 20"), do I have enough fuel, how much to save per lap, which lap to pit on ("End of lap 14"), am I getting faster, how consistent am I, are my tyres OK. GT7 does not send tyre wear or other cars, so those are not shown.
 - **Engineer**: what GT7's own screen does not show. A track map colored where you gained or lost time against your best lap, live sectors with your theoretical best and consistency, a card for the last corner (braking point, slowest speed, exit speed against your best), tyre temperature trends, lock-ups and wheelspins, how much TCS and ABS worked, fuel per lap and peak G.
 
 **End session** shows a summary: best lap, theoretical best, average, consistency, every lap and the corners that cost you time. It also opens by itself when the car stands still for 30 seconds or the game stops sending data. **About** shows the version and lets you set a driver name, saved on that device only. There are no accounts: everything runs on your own computer and network.
