@@ -37,38 +37,27 @@ function answers(s) {
   const per = s.fuel_per_lap;
   const hasFuel = s.fuel_capacity > 0;
 
-  // 1. Laps to go
-  if (!isRace(s)) out.push({ q: "Laps left", a: "No lap count", sub: "Not a race with a set number of laps", tone: "" });
-  else if (s.lap > s.total_laps) out.push({ q: "Laps left", a: "Finished", sub: `Race of ${s.total_laps} laps`, tone: "good" });
-  else out.push({
-    q: "Laps left",
-    a: `${togo.toFixed(1)} laps`,
-    sub: s.lap === s.total_laps ? "Last lap: the flag is at the next line" : `Flag at the end of lap ${s.total_laps}. You are on lap ${s.lap}.`,
-    tone: s.lap === s.total_laps ? "good" : "",
-  });
+  // 1. Laps to go. The small line is just "lap 10/20".
+  const lapOf = isRace(s) ? `Lap ${Math.min(s.lap, s.total_laps)}/${s.total_laps}` : "";
+  if (!isRace(s)) out.push({ q: "Laps left", a: "Not applicable", sub: "", tone: "muted" });
+  else if (s.lap > s.total_laps) out.push({ q: "Laps left", a: "Finished", sub: lapOf, tone: "good" });
+  else out.push({ q: "Laps left", a: s.lap === s.total_laps ? "Last lap" : `${togo.toFixed(1)} laps`, sub: lapOf, tone: s.lap === s.total_laps ? "good" : "" });
 
-  // 2. Fuel to finish, and how much to save
-  if (!hasFuel) out.push({ q: "Fuel", a: "No fuel data", sub: "This car does not send fuel", tone: "" });
-  else if (fuelOff(s)) out.push({ q: "Fuel", a: "Fuel use is off", sub: "The tank stays full in this race", tone: "good" });
-  else if (per == null) out.push({ q: "Fuel", a: "After 1 lap", sub: "Needs one full lap to measure your use", tone: "" });
+  // 2. Fuel to the flag, and how much to save
+  if (!hasFuel || fuelOff(s)) out.push({ q: "Fuel", a: "Not applicable", sub: "", tone: "muted" });
+  else if (per == null) out.push({ q: "Fuel", a: "After 1 lap", sub: "", tone: "" });
   else {
     const lasts = s.fuel / per;
-    if (togo == null) out.push({ q: "Fuel", a: `${lasts.toFixed(1)} laps of fuel`, sub: `left at ${per.toFixed(2)} L per lap (no lap count in this session)`, tone: lasts < 2 ? "bad" : "" });
+    const perLap = `${per.toFixed(2)} L/lap`;
+    if (togo == null) out.push({ q: "Fuel", a: `${lasts.toFixed(1)} laps`, sub: perLap, tone: lasts < 2 ? "bad" : "" });
     else {
       const spare = lasts - togo;
-      if (spare >= FUEL_MARGIN_LAPS) out.push({ q: "Fuel", a: "Yes", sub: `${spare.toFixed(1)} laps spare at ${per.toFixed(2)} L per lap`, tone: "good" });
+      if (spare >= FUEL_MARGIN_LAPS) out.push({ q: "Fuel", a: "OK", sub: `+${spare.toFixed(1)} laps · ${perLap}`, tone: "good" });
       else {
         // litres to save on each remaining lap so the tank lasts to the flag
         const save = ((togo + FUEL_MARGIN_LAPS) * per - s.fuel) / Math.max(togo, 0.1);
-        const share = save / per;
-        out.push({
-          q: "Fuel",
-          a: share <= 0.15 ? `Save ${save.toFixed(2)} L/lap` : "No",
-          sub: share <= 0.15
-            ? `Short by ${Math.abs(spare).toFixed(1)} laps. Saving ${Math.round(share * 100)}% per lap gets you home.`
-            : `Short by ${Math.abs(spare).toFixed(1)} laps. Too much to save: plan a stop.`,
-          tone: share <= 0.15 ? "warn" : "bad",
-        });
+        const canSave = save / per <= 0.15;
+        out.push({ q: "Fuel", a: canSave ? `Save ${save.toFixed(2)} L/lap` : "Short", sub: `−${Math.abs(spare).toFixed(1)} laps · ${perLap}`, tone: canSave ? "warn" : "bad" });
       }
     }
   }
@@ -90,28 +79,23 @@ function answers(s) {
   // 4. Pace trend over the last few clean laps
   const best = s.best_ms;
   const recent = s.laps.slice(-TREND_LAPS).filter((l) => best && l.ms <= best * 1.07).map((l) => l.ms / 1000);
-  if (recent.length < 3) out.push({ q: "Pace trend", a: "-", sub: "Needs 3 clean laps", tone: "" });
+  if (recent.length < 3) out.push({ q: "Pace trend", a: "After 3 laps", sub: "", tone: "" });
   else {
     // straight line through the lap times: how much they changed from first to last
     const n = recent.length, xm = (n - 1) / 2, ym = recent.reduce((a, b) => a + b, 0) / n;
     let num = 0, den = 0;
     recent.forEach((y, x) => { num += (x - xm) * (y - ym); den += (x - xm) ** 2; });
     const change = (num / den) * (n - 1);
-    const sub = `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} s over the last ${n} laps`;
+    const sub = `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} s · last ${n} laps`;
     if (change < -0.15) out.push({ q: "Pace trend", a: "Faster", sub, tone: "good" });
     else if (change > 0.15) out.push({ q: "Pace trend", a: "Slower", sub, tone: "bad" });
     else out.push({ q: "Pace trend", a: "Steady", sub, tone: "" });
   }
 
-  // 5. Consistency
+  // 5. Consistency: how much lap times vary. Green is tight, amber is loose.
   const c = s.engineer.consistency;
-  if (c == null) out.push({ q: "Consistency", a: "-", sub: "Needs 2 clean laps", tone: "" });
-  else out.push({
-    q: "Consistency",
-    a: `±${c.toFixed(2)} s`,
-    sub: c <= 0.3 ? "Very consistent" : c <= 0.7 ? "Fairly consistent" : "Lap times jump around",
-    tone: c <= 0.3 ? "good" : c <= 0.7 ? "" : "warn",
-  });
+  if (c == null) out.push({ q: "Consistency", a: "After 2 laps", sub: "", tone: "" });
+  else out.push({ q: "Consistency", a: `±${c.toFixed(2)} s`, sub: "", tone: c <= 0.3 ? "good" : c <= 0.7 ? "" : "warn" });
 
   // 6. Tyre status: the four tyres drawn like the car seen from above
   const names = ["Front left", "Front right", "Rear left", "Rear right"];
