@@ -7,22 +7,12 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="left">
-    <div class="brand"><span class="brand-mark"></span>Manzanitos Racing</div>
-    <nav class="tabs"><a href="/" class="active">Driver</a><a href="/engineer.html">Engineer</a></nav>
-  </div>
-  <div class="car"><span id="car-maker"></span> <strong id="car-name">Waiting for car</strong></div>
-  <div class="right">
-    <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting</span></div>
-    <button class="fs" id="fullscreen" title="Full screen (F)">Full screen</button>
-  </div>
-</header>
+<header class="top" id="top"></header>
 
 <div class="shift" id="shift"></div>
 
 <main class="grid">
-  <section class="panel timing">
+  <section class="panel timing" id="timing">
     <div class="label-row"><span class="label">Lap</span><span class="lap-no" id="lap-no">-</span></div>
     <div class="lap-time num" id="lap-time">0:00.000</div>
     <div class="delta">
@@ -45,7 +35,6 @@
     </div>
     <div class="speed"><span class="num" id="speed">0</span><span class="unit">km/h</span></div>
     <div class="rpm">
-      <div class="rpm-bar"><div class="rpm-fill" id="rpm-fill"></div><div class="rpm-red" id="rpm-red"></div></div>
       <div class="rpm-text"><span class="num" id="rpm">0</span> rpm</div>
     </div>
     <div class="aids">
@@ -89,7 +78,7 @@
 
   <section class="panel info">
     <div class="stat"><span class="label">Fuel</span><span class="num big" id="fuel">-</span><span class="sub" id="fuel-sub"></span></div>
-    <div class="stat"><span class="label">Top speed</span><span class="num big" id="top">-</span><span class="sub">km/h this session</span></div>
+    <div class="stat"><span class="label">Top speed</span><span class="num big" id="top-speed">-</span><span class="sub">km/h this session</span></div>
   </section>
 </main>
 

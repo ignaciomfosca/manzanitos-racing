@@ -49,6 +49,9 @@ function renderTiming(s) {
   const d = $("delta");
   setText("delta", fmtDelta(s.delta));
   d.className = "delta-value num" + (s.delta == null ? "" : s.delta < 0 ? " faster" : " slower");
+  // The whole panel glows green or red, easy to catch from the corner of your eye
+  $("timing").classList.toggle("ahead", s.delta != null && s.delta < 0);
+  $("timing").classList.toggle("behind", s.delta != null && s.delta >= 0);
   const fill = $("delta-fill");
   if (s.delta == null) { fill.style.width = "0"; }
   else {
@@ -87,10 +90,8 @@ function renderDrive(s) {
 
   setText("speed", String(Math.round(s.speed)));
   setText("rpm", Math.round(s.rpm).toLocaleString("en-US"));
-  const max = s.rpm_alert[1] * 1.08 || 9000;
-  $("rpm-fill").style.width = Math.min(100, (s.rpm / max) * 100) + "%";
-  $("rpm-fill").classList.toggle("hot", s.rpm >= s.rpm_alert[0]);
-  $("rpm-red").style.width = Math.max(0, 100 - (s.rpm_alert[0] / max) * 100) + "%";
+  // The shift lights at the top already show the revs, so only the number here
+  $("rpm").classList.toggle("hot", s.rpm >= s.rpm_alert[0]);
 
   $("tcs").classList.toggle("on", s.tcs);
   $("asm").classList.toggle("on", s.asm);
@@ -126,10 +127,10 @@ function renderInfo(s) {
   let sub = "";
   if (s.fuel_capacity <= 0) sub = "no fuel data";
   else if (s.fuel_laps != null) sub = `${s.fuel_laps.toFixed(1)} laps left · ${s.fuel_per_lap.toFixed(2)} L/lap`;
-  else if (s.laps.length && s.fuel >= s.fuel_capacity) sub = "fuel use is off";
-  else sub = "laps left after 1 lap";
+  else if (s.laps.length && s.fuel >= s.fuel_capacity) sub = "fuel use is off in this race";
+  else sub = "laps left shows after 1 lap";
   setText("fuel-sub", sub);
-  setText("top", String(Math.round(s.top_speed)));
+  setText("top-speed", String(Math.round(s.top_speed)));
 }
 
 // ---------- canvases ----------

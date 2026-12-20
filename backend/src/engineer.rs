@@ -239,6 +239,8 @@ pub struct EngineerState {
     pub corner: Option<CornerCompare>,
     pub corner_count: usize,
     pub corners: Vec<i64>, // apex distances
+    /// How you took each corner on your best lap (the Coach screen's tips)
+    pub corner_refs: Vec<CornerNumbers>,
     pub corners_last_lap: Vec<CornerDelta>,
     pub tyre_trend: [Option<f64>; 4], // °C over the last 10 seconds
     pub locks: [u32; 4],
@@ -579,6 +581,7 @@ impl Engineer {
                 .iter()
                 .map(|(a, _)| a.round_ties_even() as i64)
                 .collect(),
+            corner_refs: self.ref_corners.iter().map(|(_, c)| c.clone()).collect(),
             corners_last_lap,
             tyre_trend: trend,
             locks: self.locks,

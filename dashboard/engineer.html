@@ -7,17 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="engineer">
-<header class="top">
-  <div class="left">
-    <div class="brand"><span class="brand-mark"></span>Manzanitos Racing</div>
-    <nav class="tabs"><a href="/">Driver</a><a href="/engineer.html" class="active">Engineer</a></nav>
-  </div>
-  <div class="car"><span id="car-maker"></span> <strong id="car-name">Waiting for car</strong></div>
-  <div class="right">
-    <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting</span></div>
-    <button class="fs" id="fullscreen" title="Full screen (F)">Full screen</button>
-  </div>
-</header>
+<header class="top" id="top"></header>
 
 <main class="eng-grid">
   <section class="panel eng-map">
@@ -38,10 +28,10 @@
     <div class="label-row"><span class="label">Sectors</span><span class="hint">this lap · vs best lap · best ever</span></div>
     <div class="sector-rows" id="sectors"></div>
     <div class="summary">
-      <div><span class="label">Theoretical best</span><span class="num purple" id="theo">-:--.---</span><span class="sub">best 3 sectors together</span></div>
-      <div><span class="label">Best lap</span><span class="num" id="best">-:--.---</span><span class="sub" id="best-gap"></span></div>
-      <div><span class="label">Average</span><span class="num" id="avg">-:--.---</span><span class="sub">clean laps</span></div>
-      <div><span class="label">Consistency</span><span class="num" id="cons">-</span><span class="sub">lap times vary by</span></div>
+      <div><span class="label">Theoretical best</span><span class="num potential" id="theo">-:--.---</span><span class="sub">best 3 sectors together</span></div>
+      <div><span class="label">Best lap</span><span class="num purple" id="best">-:--.---</span><span class="sub" id="best-gap"></span></div>
+      <div><span class="label">Average</span><span class="num" id="avg">-:--.---</span><span class="sub" id="avg-sub">clean laps</span></div>
+      <div><span class="label">Consistency</span><span class="num" id="cons">-</span><span class="sub" id="cons-sub">lap times vary by</span></div>
     </div>
   </section>
 
@@ -52,7 +42,9 @@
       <div class="corner-delta num" id="corner-delta"></div>
     </div>
     <div class="corner-rows" id="corner-rows"><p class="empty">Corners show up after your first full lap.</p></div>
-    <div class="label-row lost-title"><span class="label">Last lap: biggest losses</span></div>
+    <div class="label-row lost-title"><span class="label">This lap, corner by corner</span></div>
+    <div class="c-chips small" id="chips"></div>
+    <div class="label-row"><span class="label">Last lap: biggest losses</span></div>
     <ol class="lost" id="lost"></ol>
   </section>
 
@@ -69,6 +61,7 @@
   <section class="panel eng-fuel">
     <span class="label">Fuel</span>
     <span class="num big" id="fuel">-</span>
+    <span class="sub fuel-note" id="fuel-note"></span>
     <div class="kv"><span>Per lap</span><b class="num" id="fuel-lap">-</b></div>
     <div class="kv"><span>Laps left</span><b class="num" id="fuel-left">-</b></div>
     <div class="kv"><span>Last lap used</span><b class="num" id="fuel-last">-</b></div>

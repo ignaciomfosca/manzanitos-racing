@@ -2,7 +2,7 @@
 // Every lap is compared to your best lap, piece by piece.
 
 let state = null;
-function onState(s) { state = s; }
+function onState(s) { state = s; trackCorners(s); }
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const fmtSec = (s) => (s == null ? "-" : s >= 60 ? fmtLap(s * 1000) : s.toFixed(3));
@@ -62,8 +62,16 @@ function drawTimeMap(s, e) {
     ctx.beginPath(); ctx.arc(a, b, 3, 0, Math.PI * 2); ctx.fillStyle = COLORS.text; ctx.fill();
     ctx.fillStyle = COLORS.muted; ctx.fillText(`S${sct + 1}`, a + 16, b - 10);
   }
+  // Corner numbers sit just beside the track, on the outside, so they do not cover the colors
+  const [mx, my] = (() => { let x = 0, y = 0; track.forEach((p) => { const [a, b] = P(p); x += a; y += b; }); return [x / track.length, y / track.length]; })();
   e.corners.forEach((d, n) => {
-    const [a, b] = P(near(d));
+    const i = track.indexOf(near(d));
+    const [pa, pb] = P(track[Math.max(0, i - 2)]), [qa, qb] = P(track[Math.min(track.length - 1, i + 2)]);
+    let [nx, ny] = [-(qb - pb), qa - pa];
+    const len = Math.hypot(nx, ny) || 1; nx /= len; ny /= len;
+    const [ta, tb] = P(track[i]);
+    if ((ta - mx) * nx + (tb - my) * ny < 0) { nx = -nx; ny = -ny; }
+    const [a, b] = [ta + nx * 17, tb + ny * 17];
     ctx.beginPath(); ctx.arc(a, b, 9, 0, Math.PI * 2); ctx.fillStyle = "#0a0b0d"; ctx.fill();
     ctx.strokeStyle = COLORS.dim; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = COLORS.text; ctx.fillText(String(n + 1), a, b + 0.5);
@@ -109,6 +117,8 @@ function renderSectors(s, e) {
     ? `${Math.max(0, s.best_ms / 1000 - e.theoretical_best).toFixed(3)} s left on the table` : "");
   setText("avg", e.average_lap != null ? fmtLap(e.average_lap * 1000) : "-:--.---");
   setText("cons", e.consistency != null ? `±${e.consistency.toFixed(2)} s` : "-");
+  setText("cons-sub", e.consistency != null ? "lap times vary by" : "shows after 2 clean laps");
+  setText("avg-sub", e.average_lap != null ? "clean laps" : "shows after 1 clean lap");
 }
 
 // ---------- corner ----------
@@ -139,6 +149,9 @@ function renderCorner(e) {
     const box = $("corner-rows");
     if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
   }
+
+  const next = (() => { for (let i = 0; i < e.corners.length; i++) if (e.corners[i] > state.distance) return i + 1; return e.corners.length ? 1 : null; })();
+  setHtml("chips", cornerChips(state, e.corner_count, next));
 
   const lost = e.corners_last_lap.map((x) =>
     `<li><span>Corner ${x.n}</span><b class="num ${deltaClass(x.delta)}">${fmtDelta(x.delta)} s</b></li>`).join("");
@@ -172,10 +185,13 @@ function renderTyres(s, e) {
 function renderFuel(s) {
   const has = s.fuel_capacity > 0;
   setText("fuel", has ? `${s.fuel.toFixed(1)} L` : "-");
-  setText("fuel-lap", s.fuel_per_lap != null ? `${s.fuel_per_lap.toFixed(2)} L` : has && s.laps.length ? "fuel use off" : "-");
+  // Fuel use is a race setting. When it is off the tank never empties.
+  const off = has && s.laps.length && s.fuel_per_lap == null && s.fuel >= s.fuel_capacity;
+  setText("fuel-note", off ? "Fuel use is off in this race: the tank stays full." : !has ? "This car sends no fuel data." : s.laps.length ? "" : "Per lap numbers show after your first lap.");
+  setText("fuel-lap", s.fuel_per_lap != null ? `${s.fuel_per_lap.toFixed(2)} L` : "-");
   setText("fuel-left", s.fuel_laps != null ? s.fuel_laps.toFixed(1) : "-");
   const last = s.laps.length ? s.laps[s.laps.length - 1].fuel : null;
-  setText("fuel-last", last != null ? `${last.toFixed(2)} L` : "-");
+  setText("fuel-last", last != null && !off ? `${last.toFixed(2)} L` : "-");
 }
 
 function renderAids(e) {
