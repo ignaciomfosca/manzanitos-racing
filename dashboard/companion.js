@@ -8,6 +8,9 @@
 
 const FUEL_MARGIN_LAPS = 0.1;   // keep a little fuel spare in every answer
 const TREND_LAPS = 5;           // pace trend looks at this many recent laps
+// GT7 does not say which tyre is fitted, so one window fits all (same as the
+// colors in common.js): blue below 65 °C, green 65 to 95 °C, amber to 102, red above.
+const TYRE_COLD = 65, TYRE_HOT = 100;
 
 // How far around the current lap the car is, from 0 (line) to almost 1.
 function lapFraction(s) {
@@ -114,14 +117,20 @@ function answers(s) {
     tone: c <= 0.3 ? "good" : c <= 0.7 ? "" : "warn",
   });
 
-  // 6. Tyre temperatures (GT7 sends no wear)
+  // 6. Tyre status: the four tyres drawn like the car seen from above
   const names = ["Front left", "Front right", "Rear left", "Rear right"];
   const temps = s.tyre_temp;
-  const hot = temps.map((t, i) => [t, i]).filter(([t]) => t > 100).sort((a, b) => b[0] - a[0]);
-  const cold = temps.map((t, i) => [t, i]).filter(([t]) => t < 60).sort((a, b) => a[0] - b[0]);
-  if (hot.length) out.push({ q: "Are my tyres OK?", a: `${names[hot[0][1]]} hot`, sub: hot.map(([t, i]) => `${names[i]} ${Math.round(t)}°C`).join(" · "), tone: hot[0][0] > 110 ? "bad" : "warn" });
-  else if (cold.length) out.push({ q: "Are my tyres OK?", a: cold.length === 4 ? "All cold" : `${names[cold[0][1]]} cold`, sub: "Push a little to bring them up", tone: "warn" });
-  else out.push({ q: "Are my tyres OK?", a: "In the window", sub: `${Math.round(Math.min(...temps))} to ${Math.round(Math.max(...temps))}°C. GT7 does not send wear.`, tone: "good" });
+  const hot = temps.map((t, i) => [t, i]).filter(([t]) => t > TYRE_HOT).sort((x, y) => y[0] - x[0]);
+  const cold = temps.map((t, i) => [t, i]).filter(([t]) => t < TYRE_COLD).sort((x, y) => x[0] - y[0]);
+  let verdict, tone;
+  if (hot.length) {
+    verdict = `${names[hot[0][1]]} hot` + (cold.length ? `, ${names[cold[0][1]].toLowerCase()} cold` : "");
+    tone = hot[0][0] > 110 ? "bad" : "warn";
+  }
+  else if (cold.length === 4) { verdict = "All cold: push a little"; tone = "warn"; }
+  else if (cold.length) { verdict = `${names[cold[0][1]]} cold`; tone = "warn"; }
+  else { verdict = "All in the window"; tone = "good"; }
+  out.push({ q: "Tyre status", tyres: temps, a: verdict, sub: "", tone });
 
   return out;
 }
@@ -132,9 +141,22 @@ function onState(s) { state = s; }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
+// Four tyre blocks around a car body, each colored by its temperature.
+function tyreCard(x) {
+  const tyre = (t, pos) => {
+    const [r, g, b] = tyreColor(t);
+    return `<div class="ct ${pos}" style="background:rgba(${r},${g},${b},0.28);border-color:rgb(${r},${g},${b})">` +
+      `<span class="num" style="color:rgb(${r},${g},${b})">${Math.round(t)}°</span></div>`;
+  };
+  const [fl, fr, rl, rr] = x.tyres;
+  return `<section class="panel comp-card comp-tyres ${x.tone}"><span class="label">${esc(x.q)}</span>` +
+    `<div class="car-tyres">${tyre(fl, "fl")}${tyre(fr, "fr")}<div class="car-body"></div>${tyre(rl, "rl")}${tyre(rr, "rr")}</div>` +
+    `<div class="comp-sub tyre-verdict">${esc(x.a)}</div></section>`;
+}
+
 function frame() {
   if (state) {
-    const html = answers(state).map((x) =>
+    const html = answers(state).map((x) => x.tyres ? tyreCard(x) :
       `<section class="panel comp-card ${x.tone}"><span class="label">${esc(x.q)}</span>` +
       `<div class="comp-answer">${esc(x.a)}</div><div class="comp-sub">${esc(x.sub)}</div></section>`).join("");
     setHtml("answers", html);

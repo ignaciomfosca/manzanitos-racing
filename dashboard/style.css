@@ -561,6 +561,19 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 .comp-card.bad .comp-answer { color: var(--brake); }
 .comp-card.warn { border-color: rgba(255, 176, 32, 0.45); }
 .comp-card.bad { border-color: rgba(255, 79, 90, 0.55); background: linear-gradient(160deg, rgba(255, 79, 90, 0.10), var(--panel) 60%); }
+.car-tyres {
+  flex: 1; min-height: 0; display: grid; gap: 6px 10px; margin: 4px auto; width: min(100%, 22em);
+  grid-template-columns: 1fr 0.7fr 1fr; grid-template-rows: 1fr 1fr;
+  grid-template-areas: "fl body fr" "rl body rr";
+}
+.ct { border: 2px solid; border-radius: 12px; display: flex; align-items: center; justify-content: center; transition: background 300ms; }
+.ct.fl { grid-area: fl; } .ct.fr { grid-area: fr; } .ct.rl { grid-area: rl; } .ct.rr { grid-area: rr; }
+.ct .num { font-size: clamp(22px, 2.8vw, 46px); font-weight: 800; }
+.car-body { grid-area: body; border-radius: 40% 40% 18% 18% / 22% 22% 10% 10%; background: #1b1f25; border: 1px solid var(--line); margin: 6% 0; }
+.tyre-verdict { font-size: clamp(16px, 1.7vw, 28px); font-weight: 700; color: var(--text); text-align: center; }
+.comp-tyres.good .tyre-verdict { color: var(--throttle); }
+.comp-tyres.warn .tyre-verdict { color: var(--amber); }
+.comp-tyres.bad .tyre-verdict { color: var(--brake); }
 @media (max-width: 900px) and (orientation: portrait) {
   body.companion { overflow: auto; height: auto; }
   .comp-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
@@ -569,4 +582,7 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 @media (max-height: 500px) and (orientation: landscape) {
   .comp-answer { font-size: 10vh; }
   .comp-sub { font-size: 3.4vh; }
+  .ct .num { font-size: 5.5vh; }
+  .ct { border-radius: 8px; }
+  .tyre-verdict { font-size: 4vh; }
 }

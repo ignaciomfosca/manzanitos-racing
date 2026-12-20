@@ -73,7 +73,9 @@ function setText(id, v) { const el = $(id); if (el.textContent !== v) el.textCon
 
 function tyreColor(c) {
   // cold blue -> working green -> hot amber -> too hot red
-  const stops = [[40, [77, 163, 255]], [65, [47, 213, 138]], [95, [47, 213, 138]], [110, [255, 176, 32]], [125, [255, 79, 90]]];
+  // Sharper than before so a glance tells cold, good and hot apart.
+  // GT7 does not say which tyre compound is fitted, so this window fits all.
+  const stops = [[55, [77, 163, 255]], [65, [47, 213, 138]], [95, [47, 213, 138]], [102, [255, 176, 32]], [110, [255, 79, 90]]];
   if (c <= stops[0][0]) return stops[0][1];
   for (let i = 1; i < stops.length; i++) {
     if (c <= stops[i][0]) {
