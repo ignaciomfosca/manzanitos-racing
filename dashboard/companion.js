@@ -92,17 +92,20 @@ function answers(s) {
     const n = recent.length, xm = (n - 1) / 2, ym = recent.reduce((a, b) => a + b, 0) / n;
     let num = 0, den = 0;
     recent.forEach((y, x) => { num += (x - xm) * (y - ym); den += (x - xm) ** 2; });
-    const change = (num / den) * (n - 1);
-    const sub = `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} s · last ${n} laps`;
+    const slope = num / den;
+    const change = slope * (n - 1);
+    // Consistency: how far laps sit from that line, so a smooth improvement
+    // still counts as consistent. Root of the mean squared distance.
+    const spread = Math.sqrt(recent.reduce((a, y, x) => a + (y - (ym + slope * (x - xm))) ** 2, 0) / n);
+    const sub = `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} s trend · ±${spread.toFixed(2)} s`;
     if (change < -0.15) out.push({ q: "Pace trend", a: "Faster", sub, tone: "good", history });
     else if (change > 0.15) out.push({ q: "Pace trend", a: "Slower", sub, tone: "bad", history });
     else out.push({ q: "Pace trend", a: "Steady", sub, tone: "", history });
   }
 
-  // 5. Consistency: how much lap times vary. Green is tight, amber is loose.
-  const c = s.engineer.consistency;
-  if (c == null) out.push({ q: "Consistency", a: "After 2 laps", sub: "", tone: "" });
-  else out.push({ q: "Consistency", a: `±${c.toFixed(2)} s`, sub: "", tone: c <= 0.3 ? "good" : c <= 0.7 ? "" : "warn" });
+  // 5. Best lap, and the theoretical best (your best sectors added together)
+  const theo = s.engineer.theoretical_best;
+  out.push({ q: "Best lap", best: { lap: best ? fmtLap(best) : "-:--.---", theo: theo != null ? fmtLap(theo * 1000) : "-:--.---" }, a: "", sub: "", tone: "" });
 
   // 6. Tyre status: the four tyres drawn like the car seen from above
   const names = ["Front left", "Front right", "Rear left", "Rear right"];
@@ -136,6 +139,13 @@ function fuelCard(x) {
     `<div class="fuel-tip"><b>${esc(f.tip)}</b><span class="comp-sub">${esc(f.perLap)}</span></div></section>`;
 }
 
+// Best lap in purple (real), theoretical best in cyan (possible).
+function bestCard(x) {
+  return `<section class="panel comp-card comp-best"><span class="label">${esc(x.q)}</span>` +
+    `<div class="comp-answer num purple">${esc(x.best.lap)}</div>` +
+    `<div class="fuel-tip"><span class="comp-sub">Theoretical</span><b class="num potential">${esc(x.best.theo)}</b></div></section>`;
+}
+
 // Pace verdict on top, then the last laps with their times (best in purple).
 function paceCard(x) {
   const rows = x.history.map((l) =>
@@ -159,7 +169,7 @@ function tyreCard(x) {
 
 function frame() {
   if (state) {
-    const html = answers(state).map((x) => x.tyres ? tyreCard(x) : x.history ? paceCard(x) : x.fuel ? fuelCard(x) :
+    const html = answers(state).map((x) => x.tyres ? tyreCard(x) : x.history ? paceCard(x) : x.fuel ? fuelCard(x) : x.best ? bestCard(x) :
       `<section class="panel comp-card ${x.tone}"><span class="label">${esc(x.q)}</span>` +
       `<div class="comp-answer">${esc(x.a)}</div><div class="comp-sub">${esc(x.sub)}</div></section>`).join("");
     setHtml("answers", html);
