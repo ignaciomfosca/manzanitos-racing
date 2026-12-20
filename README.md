@@ -26,7 +26,7 @@ The app is free and not signed with a paid certificate, so the first launch show
 
 **Updates are automatic.** When a new version is out, the app asks "Install it now?" when it opens. Press **Update now** and it restarts with the new version in a few seconds, or **Later** to be asked next time. Nothing to download by hand.
 
-The window title shows an address like `http://192.168.0.20:8000`: open it on a phone or tablet on the same Wi-Fi to see the dashboard there too. Every session is saved in **Documents/Manzanitos Racing/recordings**.
+The window title shows an address like `http://192.168.0.20:8000`: open it on a phone or tablet on the same Wi-Fi to see the dashboard there too. Every session is saved in **Documents/Manzanitos Racing/recordings**. The first time the app opens (and after each update) it asks how long to keep recordings; you can change it, and pick your tyre compound, with the **Settings** button. Finished recordings are compressed about 3 times smaller without losing anything.
 
 ## What you see
 
@@ -73,7 +73,7 @@ Windows and Linux need a few more pieces, listed in [Tauri's prerequisites](http
 | Run every check, like GitHub does | `scripts/check.sh` |
 | Build the installer for this computer | `scripts/build.sh v0.1.0` |
 
-While `npm run dev` or `cargo run` is open, changes to `dashboard/` show after a page reload (Cmd+R). Changes to Rust code need a restart. If the PS5 is not found, add its address (PS5 **Settings > Network > View Connection Status**): `cargo run -p manzanitos -- --ps5 192.168.0.104`. The command line tool saves recordings in `recordings/`.
+While `npm run dev` or `cargo run` is open, changes to `dashboard/` show after a page reload (Cmd+R). Changes to Rust code need a restart. If the PS5 is not found, add its address (PS5 **Settings > Network > View Connection Status**): `cargo run -p manzanitos -- --ps5 192.168.0.104`. The command line tool saves recordings in `recordings/` and its settings in `manzanitos-settings.json`.
 
 ### How it works
 

@@ -8,9 +8,9 @@
 
 const FUEL_MARGIN_LAPS = 0.1;   // keep a little fuel spare in every answer
 const TREND_LAPS = 5;           // pace trend looks at this many recent laps
-// GT7 does not say which tyre is fitted, so one window fits all (same as the
-// colors in common.js): blue below 65 °C, green 65 to 95 °C, amber to 102, red above.
-const TYRE_COLD = 65, TYRE_HOT = 100;
+// GT7 does not say which tyre is fitted: the window comes from the compound
+// picked in Settings (tyreWindow in common.js). Cold below its low end, hot
+// 5 °C past its high end, too hot 15 °C past it (same as the colors).
 
 // How far around the current lap the car is, from 0 (line) to almost 1.
 function lapFraction(s) {
@@ -110,12 +110,13 @@ function answers(s) {
   // 6. Tyre status: the four tyres drawn like the car seen from above
   const names = ["Front left", "Front right", "Rear left", "Rear right"];
   const temps = s.tyre_temp;
+  const TYRE_COLD = tyreWindow.low, TYRE_HOT = tyreWindow.high + 5;
   const hot = temps.map((t, i) => [t, i]).filter(([t]) => t > TYRE_HOT).sort((x, y) => y[0] - x[0]);
   const cold = temps.map((t, i) => [t, i]).filter(([t]) => t < TYRE_COLD).sort((x, y) => x[0] - y[0]);
   let verdict, tone;
   if (hot.length) {
     verdict = `${names[hot[0][1]]} hot` + (cold.length ? `, ${names[cold[0][1]].toLowerCase()} cold` : "");
-    tone = hot[0][0] > 110 ? "bad" : "warn";
+    tone = hot[0][0] > tyreWindow.high + 15 ? "bad" : "warn";
   }
   else if (cold.length === 4) { verdict = "All cold: push a little"; tone = "warn"; }
   else if (cold.length) { verdict = `${names[cold[0][1]]} cold`; tone = "warn"; }
@@ -163,7 +164,8 @@ function tyreCard(x) {
       `<span class="num" style="color:rgb(${r},${g},${b})">${Math.round(t)}°</span></div>`;
   };
   const [fl, fr, rl, rr] = x.tyres;
-  return `<section class="panel comp-card comp-tyres ${x.tone}"><span class="label">${esc(x.q)}</span>` +
+  return `<section class="panel comp-card comp-tyres ${x.tone}"><div class="label-row"><span class="label">${esc(x.q)}</span>` +
+    `<span class="hint tyre-window" title="Which tyres are on the car? Click to change.">${esc(tyreWindowLabel())}</span></div>` +
     `<div class="car-tyres">${tyre(fl, "fl")}${tyre(fr, "fr")}${tyre(rl, "rl")}${tyre(rr, "rr")}</div></section>`;
 }
 

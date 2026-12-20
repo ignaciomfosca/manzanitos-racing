@@ -71,11 +71,13 @@ function gearLabel(g) { return g === 0 ? "R" : g === 15 ? "N" : String(g); }
 function setText(id, v) { const el = $(id); if (el.textContent !== v) el.textContent = v; }
 
 
+// The tyre window comes from Settings: the compound you picked, adjusted by
+// what the app learned from your fast laps. "Not sure" fits all tyres.
+let tyreWindow = { low: 65, high: 95, name: "Not sure", compound: "" };
 function tyreColor(c) {
   // cold blue -> working green -> hot amber -> too hot red
-  // Sharper than before so a glance tells cold, good and hot apart.
-  // GT7 does not say which tyre compound is fitted, so this window fits all.
-  const stops = [[55, [77, 163, 255]], [65, [47, 213, 138]], [95, [47, 213, 138]], [102, [255, 176, 32]], [110, [255, 79, 90]]];
+  const { low, high } = tyreWindow;
+  const stops = [[low - 10, [77, 163, 255]], [low, [47, 213, 138]], [high, [47, 213, 138]], [high + 7, [255, 176, 32]], [high + 15, [255, 79, 90]]];
   if (c <= stops[0][0]) return stops[0][1];
   for (let i = 1; i < stops.length; i++) {
     if (c <= stops[i][0]) {
@@ -85,6 +87,10 @@ function tyreColor(c) {
     }
   }
   return stops[stops.length - 1][1];
+}
+const fmtWindow = (w) => `${Math.round(w.low)}–${Math.round(w.high)} °C`;
+function escHtml(v) {
+  return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function prepCanvas(cv) {
@@ -109,7 +115,10 @@ function connect(onState) {
     showCar(s.car);
     onState(s);
   };
-  es.addEventListener("status", (e) => { status = JSON.parse(e.data); renderStatus(); });
+  es.addEventListener("status", (e) => {
+    status = JSON.parse(e.data); renderStatus();
+    if (status.settings_version !== loadedSettingsVersion) loadSettings();
+  });
   es.onerror = () => { status = { connected: false, server_down: true }; renderStatus(); };
 }
 
@@ -163,7 +172,8 @@ function buildHeader() {
     <span class="driver-name" id="driver-name"></span>
     <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting</span></div>
     <button class="fs" id="end-btn" title="See the summary of this session">End session</button>
-    <button class="fs" id="about-btn" title="About and settings">About</button>
+    <button class="fs" id="settings-btn" title="Recordings and tyres">Settings</button>
+    <button class="fs" id="about-btn" title="About the app">About</button>
     <button class="fs" id="fullscreen" title="Full screen (F)">Full screen</button>
   </div>`;
 }
@@ -368,3 +378,244 @@ setInterval(() => {
   else if (now - stoppedSince > STOPPED_SECONDS * 1000) showSummary("The car has stopped");
 }, 1000);
 buildSummary();
+
+
+// ---------- settings: recordings and tyres ----------
+// Saved by the app on the computer that runs it (not in this browser), so
+// the laptop, a phone and a tablet all share them. The first time the app
+// opens, and after each update, the same questions show as a setup.
+let settingsData = null;        // what /settings sent
+let loadedSettingsVersion = null;
+let draft = null;               // changes not saved yet
+let setupShownFor = null;
+
+async function loadSettings() {
+  try {
+    const r = await fetch("/settings");
+    settingsData = await r.json();
+  } catch (e) { return; }
+  loadedSettingsVersion = settingsData.settings_version;
+  tyreWindow = settingsData.tyre_window;
+  showTyreWindow();
+  if (typeof onSettings === "function") onSettings(settingsData);
+  if (settingsData.setup_needed && setupShownFor !== settingsData.version && $("settings").classList.contains("hidden")) {
+    setupShownFor = settingsData.version;
+    openSettings("setup");
+  }
+}
+
+async function postSettings(path, change) {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Manzanitos": "1" },
+    body: JSON.stringify(change),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// Every "Tyres" label on the screens shows the compound and its window.
+// Click it to change the compound.
+// Short, like the game's own labels: "RM · 70–100 °C" for Racing Medium
+const tyreWindowLabel = () => (tyreWindow.compound ? `${tyreWindow.compound} · ` : "Pick tyres · ") + fmtWindow(tyreWindow);
+function showTyreWindow() {
+  const label = tyreWindowLabel();
+  document.querySelectorAll(".tyre-window").forEach((el) => {
+    if (el.textContent !== label) el.textContent = label;
+    el.title = `${tyreWindow.name}: works best at ${fmtWindow(tyreWindow)}. Click to change.`;
+  });
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest(".tyre-window")) openSettings("tyres");
+});
+
+const MB = 1e6;
+function fmtBytes(b) {
+  if (b >= 1e9) return `${(b / 1e9).toFixed(1)} GB`;
+  if (b >= 10 * MB) return `${Math.round(b / MB)} MB`;
+  return `${(b / MB).toFixed(1)} MB`;
+}
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function buildSettings() {
+  const box = document.createElement("div");
+  box.className = "modal hidden";
+  box.id = "settings";
+  box.innerHTML = `
+  <div class="modal-box settings-box" role="dialog" aria-labelledby="set-title">
+    <button class="modal-close" id="set-close" title="Close (Esc)">×</button>
+    <div>
+      <span class="label" id="set-kicker">Settings</span>
+      <h2 id="set-title">Settings</h2>
+      <p class="sub" id="set-intro"></p>
+    </div>
+    <section class="set-section" id="set-rec"></section>
+    <section class="set-section" id="set-tyres"></section>
+    <div class="set-actions">
+      <span class="set-warn" id="set-warn"></span>
+      <button class="btn ghost" id="set-cancel">Cancel</button>
+      <button class="btn" id="set-save">Save</button>
+    </div>
+  </div>`;
+  document.body.appendChild(box);
+  $("set-close").addEventListener("click", closeSettings);
+  $("set-cancel").addEventListener("click", closeSettings);
+  box.addEventListener("click", (e) => { if (e.target === box) closeSettings(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !box.classList.contains("hidden")) closeSettings(); });
+  $("set-save").addEventListener("click", saveSettings);
+  // One listener for every choice button in the box
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-set]");
+    if (!b || !draft) return;
+    let value = b.dataset.value;
+    if (value === "true" || value === "false") value = value === "true";
+    else if (/^[0-9]+$/.test(value)) value = Number(value);
+    draft[b.dataset.set] = value;
+    if (b.dataset.set === "compound") draft.reset_learning = false;
+    renderSettings();
+  });
+  $("settings-btn").addEventListener("click", () => openSettings());
+}
+
+let settingsMode = "settings";
+function openSettings(mode = "settings") {
+  if (!settingsData) { loadSettings().then(() => settingsData && openSettings(mode)); return; }
+  settingsMode = mode === "setup" ? "setup" : "settings";
+  draft = { ...settingsData.settings, reset_learning: false };
+  $("settings").classList.remove("hidden");
+  renderSettings();
+  if (mode === "tyres") $("set-tyres").scrollIntoView({ block: "start" });
+}
+function closeSettings() {
+  // Closing the setup counts as "seen", with the settings as they were
+  if (settingsMode === "setup") postSettings("/settings", { setup_seen: true }).catch(() => {});
+  $("settings").classList.add("hidden");
+  draft = null;
+}
+
+async function saveSettings() {
+  const btn = $("set-save");
+  btn.disabled = true;
+  try {
+    settingsData = await postSettings("/settings", { ...draft, setup_seen: true });
+    loadedSettingsVersion = null; // reload with the next status
+    tyreWindow = settingsData.tyre_window;
+    showTyreWindow();
+    $("settings").classList.add("hidden");
+    draft = null;
+  } catch (e) {
+    setText("set-warn", "Could not save. Is the app still running?");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function choice(key, value, label, extra = "") {
+  const on = draft[key] === value;
+  return `<button class="seg${on ? " on" : ""}" data-set="${key}" data-value="${value}" ${extra}>${label}</button>`;
+}
+
+function renderSettings() {
+  if (!draft) return;
+  const d = settingsData;
+  const setup = settingsMode === "setup";
+  setText("set-kicker", setup ? (d.first_launch ? "Welcome" : `Updated to version ${d.version}`) : "Settings");
+  setText("set-title", setup ? (d.first_launch ? "Before you drive" : "Check your settings") : "Settings");
+  setText("set-intro", setup
+    ? (d.first_launch
+      ? "Two quick choices. You can change them any time with the Settings button at the top."
+      : "The app was updated. Here are your settings, in case you want to change something.")
+    : "Saved on this computer, so every screen and phone uses the same settings.");
+  $("set-save").textContent = setup ? "Save and start" : "Save";
+
+  // Recordings
+  let rec = `<div class="set-head"><span class="label">Recordings</span></div>`;
+  if (!d.can_record) {
+    rec += `<p class="sub">Recording is turned off for this run (the --no-record option).</p>`;
+  } else {
+    rec += `<div class="set-row"><div><b>Save my sessions</b><span class="sub">A recording lets you watch a session again later. About 25 MB per hour of driving.</span></div>
+      <div class="segs">${choice("record", true, "On")}${choice("record", false, "Off")}</div></div>`;
+    if (draft.record) {
+      const ruleSegs = `${choice("cleanup", "days", "By age")}${choice("cleanup", "size", "By space")}${choice("cleanup", "never", "Never")}`;
+      let sub = "";
+      if (draft.cleanup === "days") sub = `<div class="segs">${d.day_choices.map((n) => choice("days", n, `${n} days`)).join("")}</div><span class="sub">Recordings older than this are deleted.</span>`;
+      if (draft.cleanup === "size") sub = `<div class="segs">${d.gb_choices.map((n) => choice("gb", n, `${n} GB`)).join("")}</div><span class="sub">When all recordings pass this, the oldest are deleted first.</span>`;
+      if (draft.cleanup === "never") sub = `<span class="sub">Nothing is deleted. Recordings keep growing, so check the folder now and then.</span>`;
+      rec += `<div class="set-row col"><div><b>Clean up old recordings</b></div><div class="segs">${ruleSegs}</div>${sub}</div>`;
+      rec += `<div class="set-row"><div><b>Keep best laps forever</b><span class="sub">The fastest lap of every session is saved on its own (about 1 MB) and never cleaned up.</span></div>
+        <div class="segs">${choice("keep_best", true, "On")}${choice("keep_best", false, "Off")}</div></div>`;
+    } else {
+      rec += `<p class="sub">Nothing new is saved. Recordings you already have stay in the folder.</p>`;
+    }
+    const r = d.recordings;
+    if (r) {
+      let now = `${plural(r.count, "recording")}, ${fmtBytes(r.bytes)}`;
+      if (r.best_count) now += ` · ${plural(r.best_count, "best lap")}, ${fmtBytes(r.best_bytes)}`;
+      let last = "";
+      const lc = d.last_cleanup;
+      if (lc && (lc.report.compressed || lc.report.deleted)) {
+        const parts = [];
+        if (lc.report.compressed) parts.push(`${plural(lc.report.compressed, "recording")} compressed (saved ${fmtBytes(lc.report.saved_bytes)}, nothing lost)`);
+        if (lc.report.deleted) parts.push(`${lc.report.deleted} deleted (${fmtBytes(lc.report.freed_bytes)})`);
+        last = `<span>Last cleanup at ${escHtml(lc.when)}: ${parts.join(", ")}.</span>`;
+      }
+      rec += `<div class="set-info"><span>Now: ${now}</span>${last}<span class="path" title="Recordings folder">${escHtml(r.folder)}</span></div>`;
+    }
+  }
+  setHtml("set-rec", rec);
+
+  // Tyres
+  const groups = [];
+  for (const c of d.compounds) {
+    let g = groups.find((x) => x.name === c.group);
+    if (!g) groups.push(g = { name: c.group, items: [] });
+    g.items.push(c);
+  }
+  const short = (c) => c.name.replace(/^(Comfort|Sports|Racing) /, "");
+  let ty = `<div class="set-head"><span class="label">Tyres</span></div>
+    <div class="set-row col"><div><b>Which tyres are on the car?</b><span class="sub">GT7 does not send this, so pick it here. It sets when a tyre shows as cold (blue), working (green) or hot (amber, then red).</span></div>
+    <div class="tyre-groups">${groups.map((g) => `<div class="tyre-group"><span class="label">${g.name}</span><div class="segs">${g.items.map((c) => choice("compound", c.code, short(c))).join("")}</div></div>`).join("")}
+      <div class="tyre-group"><span class="label">&nbsp;</span><div class="segs">${choice("compound", "", "Not sure")}</div></div></div></div>`;
+  const pick = d.compounds.find((c) => c.code === draft.compound);
+  const w = pick ? pick.window : { low: 65, high: 95, base_low: 65, base_high: 95, learned_laps: 0, shift: 0, name: "Not sure" };
+  const learned = pick && !draft.reset_learning ? w : { ...w, low: w.base_low, high: w.base_high, learned_laps: 0, shift: 0 };
+  let how;
+  if (!pick) how = "Not sure: one window that fits all tyres. Pick the compound for a sharper one, and the app learns it from your fast laps.";
+  else if (!learned.learned_laps) how = `Starts at ${fmtWindow(learned)}. The app fine-tunes it from your fast laps (within 1 % of your best).`;
+  else {
+    const sh = learned.shift === 0 ? "no change yet" : `${learned.shift > 0 ? "+" : "−"}${Math.abs(learned.shift)} °C`;
+    how = `Learned from ${plural(learned.learned_laps, "fast lap")}: ${sh} from the starting ${fmtWindow({ low: w.base_low, high: w.base_high })}.`;
+  }
+  ty += `<div class="set-row col"><div class="win-title"><b>${pick ? escHtml(pick.name) : "Not sure"}</b><span class="num">works best at ${fmtWindow(learned)}</span></div>
+    ${windowBar(learned)}
+    <span class="sub">${how}</span>
+    ${pick && learned.learned_laps ? `<button class="linkish" data-set="reset_learning" data-value="true">Forget what was learned for ${escHtml(pick.name)}</button>` : ""}</div>`;
+  setHtml("set-tyres", ty);
+
+  setText("set-warn", "");
+  if (d.can_record) previewCleanup();
+}
+
+// A strip from 30 to 120 °C with the same colors the tyres use.
+function windowBar(w) {
+  const lo = 30, hi = 120, pct = (t) => `${((Math.min(hi, Math.max(lo, t)) - lo) / (hi - lo) * 100).toFixed(1)}%`;
+  const stops = [[w.low - 10, "var(--cold)"], [w.low, "var(--throttle)"], [w.high, "var(--throttle)"], [w.high + 7, "var(--amber)"], [w.high + 15, "var(--brake)"]];
+  const grad = stops.map(([t, c]) => `${c} ${pct(t)}`).join(", ");
+  const ticks = [40, 60, 80, 100, 120].map((t) => `<i style="left:${pct(t)}">${t}</i>`).join("");
+  return `<div class="win-bar"><div class="win-grad" style="background:linear-gradient(90deg, ${grad})"></div>
+    <div class="win-box" style="left:${pct(w.low)};right:calc(100% - ${pct(w.high)})"></div><div class="win-ticks">${ticks}</div></div>`;
+}
+
+// Before saving, say how many recordings the new rule would delete right away.
+let previewSeq = 0;
+async function previewCleanup() {
+  const seq = ++previewSeq;
+  try {
+    const p = await postSettings("/settings/preview", { ...draft, setup_seen: true });
+    if (seq !== previewSeq || !draft) return;
+    setText("set-warn", p.count ? `Saving deletes ${plural(p.count, "recording")} (${fmtBytes(p.bytes)}) now.` : "");
+  } catch (e) { /* the preview is only a hint */ }
+}
+
+buildSettings();
+loadSettings();
