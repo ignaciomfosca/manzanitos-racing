@@ -557,6 +557,7 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 .comp-answer { font-size: clamp(30px, 4.6vw, 76px); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
 .comp-sub { font-size: clamp(13px, 1.25vw, 20px); color: var(--muted); }
 .comp-card.good .comp-answer { color: var(--throttle); }
+.comp-card.muted .comp-answer { color: var(--dim); }
 .comp-card.warn .comp-answer { color: var(--amber); }
 .comp-card.bad .comp-answer { color: var(--brake); }
 .comp-card.warn { border-color: rgba(255, 176, 32, 0.45); }
