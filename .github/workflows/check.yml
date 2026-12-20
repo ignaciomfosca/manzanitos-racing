@@ -13,6 +13,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Read-only: this workflow also runs on pull requests from strangers' forks,
+# so it gets no permission to change the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
