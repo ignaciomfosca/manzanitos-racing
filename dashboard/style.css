@@ -11,7 +11,8 @@
   --brake: #ff4f5a;
   --amber: #ffb020;
   --cold: #4da3ff;
-  --best: #b57cff;       /* purple = personal best, a racing convention */
+  --best: #b57cff;       /* purple = a real personal best (lap or sector), a racing convention */
+  --potential: #5ad1e0;  /* cyan = theoretical: possible, not driven yet */
   --gap: clamp(6px, 0.8vw, 12px);
   --radius: 14px;
   color-scheme: dark;
@@ -280,6 +281,8 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 .eng-g { grid-area: gpk; }
 
 .purple { color: var(--best); }
+.potential { color: var(--potential); }
+.sum-stats .num.potential { color: var(--potential); }
 .good { color: var(--throttle); }
 .bad { color: var(--brake); }
 

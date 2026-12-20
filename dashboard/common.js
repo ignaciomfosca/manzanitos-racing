@@ -328,7 +328,7 @@ function showSummary(why) {
   $("sum-stats").innerHTML = [
     stat("Best lap", fmtLap(s.best_ms), "your fastest", "purple"),
     stat("Theoretical best", e.theoretical_best != null ? fmtLap(e.theoretical_best * 1000) : "-:--.---",
-      e.theoretical_best != null && s.best_ms ? `${Math.max(0, s.best_ms / 1000 - e.theoretical_best).toFixed(2)} s still to find` : "best sectors added together"),
+      e.theoretical_best != null && s.best_ms ? `${Math.max(0, s.best_ms / 1000 - e.theoretical_best).toFixed(2)} s still to find` : "best sectors added together", "potential"),
     stat("Average", e.average_lap != null ? fmtLap(e.average_lap * 1000) : "-:--.---", "clean laps"),
     stat("Consistency", e.consistency != null ? `±${e.consistency.toFixed(2)} s` : "-", e.consistency != null ? "lap times vary by" : "needs 2 clean laps"),
     stat("Top speed", `${Math.round(s.top_speed)}`, "km/h"),
