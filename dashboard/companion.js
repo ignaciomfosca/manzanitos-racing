@@ -128,11 +128,11 @@ function onState(s) { state = s; }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
-// Fuel left at the flag in litres (big) and in laps, then what to do.
+// Fuel left at the flag in laps (big) and in litres, then what to do.
 function fuelCard(x) {
   const f = x.fuel;
   return `<section class="panel comp-card comp-fuel ${x.tone}"><span class="label">${esc(x.q)}</span>` +
-    `<div class="fuel-nums"><span class="comp-answer num">${esc(f.litres)}</span><span class="fuel-laps num">${esc(f.laps)}</span></div>` +
+    `<div class="fuel-nums"><span class="comp-answer num">${esc(f.laps)}</span><span class="fuel-laps num">${esc(f.litres)}</span></div>` +
     `<div class="fuel-tip"><b>${esc(f.tip)}</b><span class="comp-sub">${esc(f.perLap)}</span></div></section>`;
 }
 
