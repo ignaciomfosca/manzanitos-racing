@@ -562,6 +562,14 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 .comp-card.bad .comp-answer { color: var(--brake); }
 .comp-card.warn { border-color: rgba(255, 176, 32, 0.45); }
 .comp-card.bad { border-color: rgba(255, 79, 90, 0.55); background: linear-gradient(160deg, rgba(255, 79, 90, 0.10), var(--panel) 60%); }
+.comp-pace { justify-content: flex-start; gap: 8px; }
+.comp-pace .comp-answer { font-size: clamp(26px, 3.4vw, 56px); }
+.pace-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pace-laps { list-style: none; display: flex; flex-direction: column; margin-top: auto; }
+.pace-laps li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: clamp(14px, 1.5vw, 24px); color: var(--muted); }
+.pace-laps li:last-child { border-bottom: none; }
+.pace-laps b { color: var(--text); font-weight: 700; }
+.pace-laps li.best b, .pace-laps li.best span { color: var(--best); }
 .car-tyres {
   flex: 1; min-height: 0; display: grid; gap: 8px; margin: 6px auto 0; width: min(100%, 15em);
   grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
@@ -581,6 +589,10 @@ canvas { display: block; width: 100%; flex: 1; min-height: 0; min-width: 0; }
 @media (max-height: 500px) and (orientation: landscape) {
   .comp-answer { font-size: 10vh; }
   .comp-sub { font-size: 3.4vh; }
+  .comp-pace { gap: 2px; }
+  .comp-pace .comp-answer { font-size: 6vh; }
+  .comp-pace .comp-sub { font-size: 3vh; }
+  .pace-laps li { font-size: 3.2vh; padding: 0; line-height: 1.25; }
   .ct { border-radius: 8px; }
   .car-tyres { gap: 5px; }
 }

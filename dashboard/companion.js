@@ -79,7 +79,9 @@ function answers(s) {
   // 4. Pace trend over the last few clean laps
   const best = s.best_ms;
   const recent = s.laps.slice(-TREND_LAPS).filter((l) => best && l.ms <= best * 1.07).map((l) => l.ms / 1000);
-  if (recent.length < 3) out.push({ q: "Pace trend", a: "After 3 laps", sub: "", tone: "" });
+  // The last laps themselves, newest at the bottom (as many as you have, up to 5)
+  const history = s.laps.slice(-TREND_LAPS).map((l) => ({ lap: l.lap, ms: l.ms, best: l.ms === best }));
+  if (recent.length < 3) out.push({ q: "Pace trend", a: history.length ? "After 3 laps" : "After 1 lap", sub: "", tone: "", history });
   else {
     // straight line through the lap times: how much they changed from first to last
     const n = recent.length, xm = (n - 1) / 2, ym = recent.reduce((a, b) => a + b, 0) / n;
@@ -87,9 +89,9 @@ function answers(s) {
     recent.forEach((y, x) => { num += (x - xm) * (y - ym); den += (x - xm) ** 2; });
     const change = (num / den) * (n - 1);
     const sub = `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} s · last ${n} laps`;
-    if (change < -0.15) out.push({ q: "Pace trend", a: "Faster", sub, tone: "good" });
-    else if (change > 0.15) out.push({ q: "Pace trend", a: "Slower", sub, tone: "bad" });
-    else out.push({ q: "Pace trend", a: "Steady", sub, tone: "" });
+    if (change < -0.15) out.push({ q: "Pace trend", a: "Faster", sub, tone: "good", history });
+    else if (change > 0.15) out.push({ q: "Pace trend", a: "Slower", sub, tone: "bad", history });
+    else out.push({ q: "Pace trend", a: "Steady", sub, tone: "", history });
   }
 
   // 5. Consistency: how much lap times vary. Green is tight, amber is loose.
@@ -121,6 +123,15 @@ function onState(s) { state = s; }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
+// Pace verdict on top, then the last laps with their times (best in purple).
+function paceCard(x) {
+  const rows = x.history.map((l) =>
+    `<li class="${l.best ? "best" : ""}"><span>Lap ${l.lap}</span><b class="num">${fmtLap(l.ms)}</b></li>`).join("");
+  return `<section class="panel comp-card comp-pace ${x.tone}"><span class="label">${esc(x.q)}</span>` +
+    `<div class="pace-head"><span class="comp-answer">${esc(x.a)}</span><span class="comp-sub">${esc(x.sub)}</span></div>` +
+    `<ol class="pace-laps">${rows}</ol></section>`;
+}
+
 // Four tyre blocks laid out like the car seen from above, each colored by its temperature.
 function tyreCard(x) {
   const tyre = (t, pos) => {
@@ -135,7 +146,7 @@ function tyreCard(x) {
 
 function frame() {
   if (state) {
-    const html = answers(state).map((x) => x.tyres ? tyreCard(x) :
+    const html = answers(state).map((x) => x.tyres ? tyreCard(x) : x.history ? paceCard(x) :
       `<section class="panel comp-card ${x.tone}"><span class="label">${esc(x.q)}</span>` +
       `<div class="comp-answer">${esc(x.a)}</div><div class="comp-sub">${esc(x.sub)}</div></section>`).join("");
     setHtml("answers", html);
